@@ -30,8 +30,8 @@ class ListDomainsTool < MCP::Tool
     }
   )
 
-  def self.call(type: nil, server_context:)
-    client  = server_context[:pihole]
+  def self.call(type: nil)
+    client = PIHOLE_CLIENT
     data    = client.list_domains(type: type)
     domains = data["domains"] || []
 
@@ -93,8 +93,8 @@ class AddDomainTool < MCP::Tool
     required: ["domain"]
   )
 
-  def self.call(domain:, type: "deny", comment: "Added via MCP", server_context:)
-    client = server_context[:pihole]
+  def self.call(domain:, type: "deny", comment: "Added via MCP")
+    client = PIHOLE_CLIENT
     client.add_domain(domain: domain, type: type, comment: comment)
 
     emoji = type.start_with?("allow") ? "✅" : "🚫"
@@ -133,8 +133,8 @@ class RemoveDomainTool < MCP::Tool
     required: ["domain"]
   )
 
-  def self.call(domain:, type: "deny", server_context:)
-    client = server_context[:pihole]
+  def self.call(domain:, type: "deny")
+    client = PIHOLE_CLIENT
     client.delete_domain(domain: domain, type: type)
 
     MCP::Tool::Response.new([{ type: "text", text: "🗑️  Removed '#{domain}' from #{type} list." }])

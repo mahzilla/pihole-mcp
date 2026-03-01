@@ -14,8 +14,8 @@ class GetNetworkDevicesTool < MCP::Tool
     idempotent_hint: true
   )
 
-  def self.call(server_context:)
-    client  = server_context[:pihole]
+  def self.call
+    client = PIHOLE_CLIENT
     data    = client.network_devices
     devices = data["devices"] || []
 
@@ -49,8 +49,8 @@ class GetDhcpLeasesTool < MCP::Tool
     idempotent_hint: true
   )
 
-  def self.call(server_context:)
-    client = server_context[:pihole]
+  def self.call
+    client = PIHOLE_CLIENT
     data   = client.dhcp_leases
     leases = data["leases"] || []
 
@@ -91,8 +91,8 @@ class GetListsTool < MCP::Tool
     }
   )
 
-  def self.call(type: nil, server_context:)
-    client = server_context[:pihole]
+  def self.call(type: nil)
+    client = PIHOLE_CLIENT
     data   = client.lists(type: type)
     lists  = data["lists"] || []
 
@@ -145,8 +145,8 @@ class AddListTool < MCP::Tool
     required: ["address"]
   )
 
-  def self.call(address:, type: "block", comment: "Added via MCP", server_context:)
-    client = server_context[:pihole]
+  def self.call(address:, type: "block", comment: "Added via MCP")
+    client = PIHOLE_CLIENT
     client.add_list(address: address, type: type, comment: comment)
 
     MCP::Tool::Response.new([{ type: "text", text: "✅ Added #{type}list: #{address}\nRun update_gravity to apply." }])
@@ -167,8 +167,8 @@ class UpdateGravityTool < MCP::Tool
     idempotent_hint: true
   )
 
-  def self.call(server_context:)
-    client = server_context[:pihole]
+  def self.call
+    client = PIHOLE_CLIENT
     data   = client.gravity_update
 
     msg = data["message"] || "Gravity update triggered successfully."

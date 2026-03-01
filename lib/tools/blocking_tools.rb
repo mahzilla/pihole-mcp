@@ -14,8 +14,8 @@ class GetBlockingStatusTool < MCP::Tool
     idempotent_hint: true
   )
 
-  def self.call(server_context:)
-    client = server_context[:pihole]
+  def self.call
+    client = PIHOLE_CLIENT
     data   = client.blocking_status
 
     blocking = data["blocking"]
@@ -43,8 +43,8 @@ class EnableBlockingTool < MCP::Tool
     idempotent_hint: true
   )
 
-  def self.call(server_context:)
-    client = server_context[:pihole]
+  def self.call
+    client = PIHOLE_CLIENT
     client.set_blocking(enabled: true)
 
     MCP::Tool::Response.new([{ type: "text", text: "✅ Pi-hole blocking has been ENABLED." }])
@@ -78,8 +78,8 @@ class DisableBlockingTool < MCP::Tool
     }
   )
 
-  def self.call(duration: nil, server_context:)
-    client = server_context[:pihole]
+  def self.call(duration: nil)
+    client = PIHOLE_CLIENT
     client.set_blocking(enabled: false, duration: duration&.to_i)
 
     msg = if duration && duration.to_i > 0

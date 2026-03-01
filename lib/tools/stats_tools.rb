@@ -17,8 +17,8 @@ class GetSummaryTool < MCP::Tool
     idempotent_hint: true
   )
 
-  def self.call(server_context:)
-    client = server_context[:pihole]
+  def self.call
+    client = PIHOLE_CLIENT
     data   = client.summary
 
     stats = data["queries"] || {}
@@ -65,9 +65,9 @@ class GetQueriesTool < MCP::Tool
     }
   )
 
-  def self.call(limit: 20, server_context:)
+  def self.call(limit: 20)
     limit  = [[limit.to_i, 1].max, 100].min
-    client = server_context[:pihole]
+    client = PIHOLE_CLIENT
     data   = client.queries(limit: limit)
 
     queries = data["queries"] || []
@@ -110,9 +110,9 @@ class GetTopDomainsTool < MCP::Tool
     }
   )
 
-  def self.call(limit: 10, server_context:)
+  def self.call(limit: 10)
     limit  = [[limit.to_i, 1].max, 50].min
-    client = server_context[:pihole]
+    client = PIHOLE_CLIENT
     data   = client.top_domains(limit: limit)
 
     permitted = data["top_domains"]  || []
@@ -151,9 +151,9 @@ class GetTopClientsTool < MCP::Tool
     }
   )
 
-  def self.call(limit: 10, server_context:)
+  def self.call(limit: 10)
     limit  = [[limit.to_i, 1].max, 50].min
-    client = server_context[:pihole]
+    client = PIHOLE_CLIENT
     data   = client.top_clients(limit: limit)
 
     clients = data["top_sources"] || data["clients"] || []

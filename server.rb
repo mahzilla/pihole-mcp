@@ -42,11 +42,11 @@ PIHOLE_PASSWORD = ENV["PIHOLE_PASSWORD"]  # nil = no password
 
 # ── Build shared Pi-hole client ───────────────────────────────────────────────
 
-pihole_client = PiholeClient.new(base_url: PIHOLE_URL, password: PIHOLE_PASSWORD)
+PIHOLE_CLIENT = PiholeClient.new(base_url: PIHOLE_URL, password: PIHOLE_PASSWORD)
 
-# Authenticate at startup (raises on failure)
+# Authenticate at startup
 begin
-  pihole_client.login
+  PIHOLE_CLIENT.login
   $stderr.puts "[pihole-mcp] Authenticated to #{PIHOLE_URL}"
 rescue PiholeClient::ApiError => e
   $stderr.puts "[pihole-mcp] Warning: Authentication failed — #{e.message}"
@@ -82,8 +82,7 @@ ALL_TOOLS = [
 server = MCP::Server.new(
   name:    "pihole-mcp",
   version: "1.0.0",
-  tools:   ALL_TOOLS,
-  context: { pihole: pihole_client }
+  tools:   ALL_TOOLS
 )
 
 transport = MCP::Server::Transports::StdioTransport.new(server)
