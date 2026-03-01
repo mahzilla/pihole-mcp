@@ -65,22 +65,16 @@ ALL_TOOLS = [
   GetTopDomainsTool,
   GetTopClientsTool,
 
-  # Blocking control
+  # Blocking status (read-only)
   GetBlockingStatusTool,
-  EnableBlockingTool,
-  DisableBlockingTool,
 
-  # Domain management
+  # Domain lists (read-only)
   ListDomainsTool,
-  AddDomainTool,
-  RemoveDomainTool,
 
-  # Network / DHCP / Lists
+  # Network / DHCP / Subscription lists (read-only)
   GetNetworkDevicesTool,
   GetDhcpLeasesTool,
   GetListsTool,
-  AddListTool,
-  UpdateGravityTool,
 ].freeze
 
 # ── Create & start MCP server ─────────────────────────────────────────────────
