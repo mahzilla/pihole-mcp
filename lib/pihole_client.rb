@@ -54,6 +54,10 @@ class PiholeClient
     request(:get, "/api/stats/top_domains", params: { limit: limit })
   end
 
+  def top_blocked_domains(limit: 10)
+    request(:get, "/api/stats/top_domains", params: { limit: limit, blocked: true })
+  end
+
   def top_clients(limit: 10)
     request(:get, "/api/stats/top_clients", params: { limit: limit })
   end

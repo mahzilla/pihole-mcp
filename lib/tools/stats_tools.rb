@@ -111,17 +111,17 @@ class GetTopDomainsTool < MCP::Tool
   )
 
   def self.call(limit: 10)
-    limit  = [[limit.to_i, 1].max, 50].min
-    client = PIHOLE_CLIENT
-    data   = client.top_domains(limit: limit)
+    limit          = [[limit.to_i, 1].max, 50].min
+    permitted_data = PIHOLE_CLIENT.top_domains(limit: limit)
+    blocked_data   = PIHOLE_CLIENT.top_blocked_domains(limit: limit)
 
-    permitted = data["top_domains"]  || []
-    blocked   = data["top_blocked"]  || []
+    permitted = permitted_data["domains"] || permitted_data["top_domains"] || []
+    blocked   = blocked_data["domains"]   || blocked_data["top_domains"]   || []
 
     text  = "🏆 Top #{limit} Queried Domains\n#{"─" * 40}\n"
-    text += permitted.map.with_index(1) { |d, i| "#{i.to_s.rjust(2)}. #{d["domain"]&.ljust(45)} #{d["count"]} queries" }.join("\n")
+    text += permitted.empty? ? "  (none)" : permitted.map.with_index(1) { |d, i| "#{i.to_s.rjust(2)}. #{d["domain"]&.ljust(45)} #{d["count"]} queries" }.join("\n")
     text += "\n\n🚫 Top #{limit} Blocked Domains\n#{"─" * 40}\n"
-    text += blocked.map.with_index(1) { |d, i| "#{i.to_s.rjust(2)}. #{d["domain"]&.ljust(45)} #{d["count"]} blocks" }.join("\n")
+    text += blocked.empty? ? "  (none)" : blocked.map.with_index(1) { |d, i| "#{i.to_s.rjust(2)}. #{d["domain"]&.ljust(45)} #{d["count"]} blocks" }.join("\n")
 
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
