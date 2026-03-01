@@ -1,0 +1,176 @@
+# frozen_string_literal: true
+
+require "mcp"
+
+# Returns a summary of Pi-hole statistics
+class GetSummaryTool < MCP::Tool
+  tool_name "get_summary"
+  description <<~DESC
+    Get a summary of Pi-hole statistics including total queries, blocked queries,
+    percentage blocked, gravity list size, and current blocking status.
+  DESC
+
+  annotations(
+    title: "Get Pi-hole Summary",
+    read_only_hint: true,
+    destructive_hint: false,
+    idempotent_hint: true
+  )
+
+  def self.call(server_context:)
+    client = server_context[:pihole]
+    data   = client.summary
+
+    stats = data["queries"] || {}
+    dns   = data["dns"]     || {}
+
+    text = <<~TEXT
+      📊 Pi-hole Summary
+      ─────────────────────────────
+      Total queries today:   #{stats["total"]          || "N/A"}
+      Blocked queries:       #{stats["blocked"]        || "N/A"}
+      Percent blocked:       #{stats["percent_blocked"]&.then { |v| "#{v.round(2)}%" } || "N/A"}
+      Unique domains:        #{stats["unique_domains"] || "N/A"}
+      Unique clients:        #{stats["unique_clients"] || "N/A"}
+
+      Gravity list size:     #{dns["gravity_size"]     || "N/A"}
+      Blocking status:       #{dns["blocking"]         || "N/A"}
+    TEXT
+
+    MCP::Tool::Response.new([{ type: "text", text: text }])
+  rescue PiholeClient::ApiError => e
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message} (#{e.key})" }], is_error: true)
+  end
+end
+
+# Returns recent DNS query logs
+class GetQueriesTool < MCP::Tool
+  tool_name "get_queries"
+  description "Get the most recent DNS queries processed by Pi-hole."
+
+  annotations(
+    title: "Get Recent Queries",
+    read_only_hint: true,
+    destructive_hint: false,
+    idempotent_hint: true
+  )
+
+  input_schema(
+    properties: {
+      limit: {
+        type: "integer",
+        description: "Number of recent queries to return (default: 20, max: 100)",
+        default: 20
+      }
+    }
+  )
+
+  def self.call(limit: 20, server_context:)
+    limit  = [[limit.to_i, 1].max, 100].min
+    client = server_context[:pihole]
+    data   = client.queries(limit: limit)
+
+    queries = data["queries"] || []
+    if queries.empty?
+      return MCP::Tool::Response.new([{ type: "text", text: "No recent queries found." }])
+    end
+
+    rows = queries.map do |q|
+      status = q["status"] || "unknown"
+      flag   = status.downcase.include?("block") ? "🚫" : "✅"
+      "#{flag} #{q["domain"]&.ljust(50)} #{status.ljust(20)} client: #{q["client"]}"
+    end
+
+    text = "🔍 Last #{queries.size} DNS Queries\n#{"─" * 80}\n#{rows.join("\n")}"
+    MCP::Tool::Response.new([{ type: "text", text: text }])
+  rescue PiholeClient::ApiError => e
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+  end
+end
+
+# Returns top blocked and permitted domains
+class GetTopDomainsTool < MCP::Tool
+  tool_name "get_top_domains"
+  description "Get the top queried and top blocked domains on the network."
+
+  annotations(
+    title: "Get Top Domains",
+    read_only_hint: true,
+    destructive_hint: false,
+    idempotent_hint: true
+  )
+
+  input_schema(
+    properties: {
+      limit: {
+        type: "integer",
+        description: "Number of top domains to return (default: 10)",
+        default: 10
+      }
+    }
+  )
+
+  def self.call(limit: 10, server_context:)
+    limit  = [[limit.to_i, 1].max, 50].min
+    client = server_context[:pihole]
+    data   = client.top_domains(limit: limit)
+
+    permitted = data["top_domains"]  || []
+    blocked   = data["top_blocked"]  || []
+
+    text  = "🏆 Top #{limit} Queried Domains\n#{"─" * 40}\n"
+    text += permitted.map.with_index(1) { |d, i| "#{i.to_s.rjust(2)}. #{d["domain"]&.ljust(45)} #{d["count"]} queries" }.join("\n")
+    text += "\n\n🚫 Top #{limit} Blocked Domains\n#{"─" * 40}\n"
+    text += blocked.map.with_index(1) { |d, i| "#{i.to_s.rjust(2)}. #{d["domain"]&.ljust(45)} #{d["count"]} blocks" }.join("\n")
+
+    MCP::Tool::Response.new([{ type: "text", text: text }])
+  rescue PiholeClient::ApiError => e
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+  end
+end
+
+# Returns top clients
+class GetTopClientsTool < MCP::Tool
+  tool_name "get_top_clients"
+  description "Get the top clients (devices) making DNS queries through Pi-hole."
+
+  annotations(
+    title: "Get Top Clients",
+    read_only_hint: true,
+    destructive_hint: false,
+    idempotent_hint: true
+  )
+
+  input_schema(
+    properties: {
+      limit: {
+        type: "integer",
+        description: "Number of top clients to return (default: 10)",
+        default: 10
+      }
+    }
+  )
+
+  def self.call(limit: 10, server_context:)
+    limit  = [[limit.to_i, 1].max, 50].min
+    client = server_context[:pihole]
+    data   = client.top_clients(limit: limit)
+
+    clients = data["top_sources"] || data["clients"] || []
+    if clients.empty?
+      return MCP::Tool::Response.new([{ type: "text", text: "No client data available." }])
+    end
+
+    rows = clients.map.with_index(1) do |c, i|
+      name = c["name"] || c["ip"] || "unknown"
+      ip   = c["ip"]   || ""
+      label = name == ip ? name : "#{name} (#{ip})"
+      "#{i.to_s.rjust(2)}. #{label&.ljust(50)} #{c["count"]} queries"
+    end
+
+    text = "💻 Top #{clients.size} Clients\n#{"─" * 70}\n#{rows.join("\n")}"
+    MCP::Tool::Response.new([{ type: "text", text: text }])
+  rescue PiholeClient::ApiError => e
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+  end
+end
