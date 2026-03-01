@@ -26,14 +26,14 @@
 #   }
 # ─────────────────────────────────────────────────────────────────────────────
 
-$LOAD_PATH.unshift(File.join(__dir__, "lib"))
+$LOAD_PATH.unshift(File.expand_path("lib", File.dirname(__FILE__)))
 
 require "mcp"
-require "pihole_client"
-require "tools/stats_tools"
-require "tools/blocking_tools"
-require "tools/domain_tools"
-require "tools/network_tools"
+require_relative "lib/pihole_client"
+require_relative "lib/tools/stats_tools"
+require_relative "lib/tools/blocking_tools"
+require_relative "lib/tools/domain_tools"
+require_relative "lib/tools/network_tools"
 
 # ── Configuration ─────────────────────────────────────────────────────────────
 
