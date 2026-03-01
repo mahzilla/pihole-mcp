@@ -19,15 +19,13 @@ class PiholeClient
     end
   end
 
-  # @param base_url [String] e.g. "http://pi.hole" or "https://pi.hole"
-  # @param password [String, nil] Pi-hole web password (nil for no-password installs)
   def initialize(base_url:, password: nil)
     @base_url = base_url.chomp("/")
     @password = password
     @sid      = nil
   end
 
-  # ── Auth ────────────────────────────────────────────────────────────────────
+  # ── Auth ─────────────────────────────────────────────────────────────────────
 
   def login
     body = @password ? { password: @password } : {}
@@ -38,12 +36,11 @@ class PiholeClient
 
   def logout
     return unless @sid
-
     request(:delete, "/api/auth")
     @sid = nil
   end
 
-  # ── Stats ────────────────────────────────────────────────────────────────────
+  # ── Stats ─────────────────────────────────────────────────────────────────────
 
   def summary
     request(:get, "/api/stats/summary")
@@ -69,23 +66,28 @@ class PiholeClient
     request(:get, "/api/stats/query_types")
   end
 
-  # ── DNS Blocking ─────────────────────────────────────────────────────────────
+  def recent_blocked
+    request(:get, "/api/stats/recent_blocked")
+  end
+
+  def history
+    request(:get, "/api/history")
+  end
+
+  # ── DNS Blocking ──────────────────────────────────────────────────────────────
 
   def blocking_status
     request(:get, "/api/dns/blocking")
   end
 
-  # @param enabled [Boolean]
-  # @param duration [Integer, nil] seconds to temporarily change blocking (nil = permanent)
   def set_blocking(enabled:, duration: nil)
     body = { blocking: enabled }
     body[:timer] = duration if duration
     request(:post, "/api/dns/blocking", body: body)
   end
 
-  # ── Domains (allow/deny lists) ────────────────────────────────────────────────
+  # ── Domains ───────────────────────────────────────────────────────────────────
 
-  # type: "allow" | "deny" | "allow_regex" | "deny_regex" | "allow_wildcard" | "deny_wildcard"
   def list_domains(type: nil)
     params = type ? { type: type } : {}
     request(:get, "/api/domains", params: params)
@@ -99,10 +101,18 @@ class PiholeClient
     request(:delete, "/api/domains/#{type}/#{URI.encode_uri_component(domain)}")
   end
 
+  def search_domain(domain)
+    request(:get, "/api/search/#{URI.encode_uri_component(domain)}")
+  end
+
   # ── Clients ───────────────────────────────────────────────────────────────────
 
   def clients
     request(:get, "/api/clients")
+  end
+
+  def client_suggestions
+    request(:get, "/api/clients/_suggestions")
   end
 
   # ── Network ───────────────────────────────────────────────────────────────────
@@ -111,19 +121,43 @@ class PiholeClient
     request(:get, "/api/network/devices")
   end
 
-  # ── DHCP ─────────────────────────────────────────────────────────────────────
+  def gateway
+    request(:get, "/api/network/gateway")
+  end
+
+  def interfaces
+    request(:get, "/api/network/interfaces")
+  end
+
+  # ── DHCP ──────────────────────────────────────────────────────────────────────
 
   def dhcp_leases
     request(:get, "/api/dhcp/leases")
   end
 
-  # ── Gravity ───────────────────────────────────────────────────────────────────
+  # ── Info ──────────────────────────────────────────────────────────────────────
+
+  def system_info
+    request(:get, "/api/info/system")
+  end
+
+  def version
+    request(:get, "/api/info/version")
+  end
+
+  def sensors
+    request(:get, "/api/info/sensors")
+  end
+
+  def diagnosis_messages
+    request(:get, "/api/info/messages")
+  end
+
+  # ── Gravity / Lists ───────────────────────────────────────────────────────────
 
   def gravity_update
     request(:post, "/api/action/gravity")
   end
-
-  # ── Lists (block-/allow-list URLs) ────────────────────────────────────────────
 
   def lists(type: nil)
     params = type ? { type: type } : {}
@@ -142,7 +176,6 @@ class PiholeClient
 
   def ensure_authenticated!
     return if @sid || @password.nil?
-
     login
   end
 
@@ -170,7 +203,6 @@ class PiholeClient
     req["Content-Type"] = "application/json"
     req["Accept"]       = "application/json"
     req["sid"]          = @sid if @sid
-
     req.body = JSON.generate(body) if body
 
     response = http.request(req)

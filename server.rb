@@ -11,15 +11,15 @@
 #   PIHOLE_URL       Pi-hole base URL (default: http://pi.hole)
 #   PIHOLE_PASSWORD  Pi-hole web interface password (leave unset if no password)
 #
-# Claude Desktop / MCP client config example (claude_desktop_config.json):
+# Claude Desktop config example (claude_desktop_config.json):
 #   {
 #     "mcpServers": {
 #       "pihole": {
-#         "command": "ruby",
-#         "args": ["/path/to/pihole-mcp/server.rb"],
+#         "command": "/bin/bash",
+#         "args": ["/path/to/pihole-mcp/run.sh"],
 #         "env": {
 #           "PIHOLE_URL": "http://pi.hole",
-#           "PIHOLE_PASSWORD": "your_password_here"
+#           "PIHOLE_PASSWORD": "your_app_password"
 #         }
 #       }
 #     }
@@ -34,17 +34,19 @@ require_relative "lib/tools/stats_tools"
 require_relative "lib/tools/blocking_tools"
 require_relative "lib/tools/domain_tools"
 require_relative "lib/tools/network_tools"
+require_relative "lib/tools/info_tools"
+require_relative "lib/tools/info_tools"
+require_relative "lib/tools/search_network_tools"
 
 # ── Configuration ─────────────────────────────────────────────────────────────
 
 PIHOLE_URL      = ENV.fetch("PIHOLE_URL", "http://pi.hole")
-PIHOLE_PASSWORD = ENV["PIHOLE_PASSWORD"]  # nil = no password
+PIHOLE_PASSWORD = ENV["PIHOLE_PASSWORD"]
 
-# ── Build shared Pi-hole client ───────────────────────────────────────────────
+# ── Shared Pi-hole client (global constant, accessible by all tools) ──────────
 
 PIHOLE_CLIENT = PiholeClient.new(base_url: PIHOLE_URL, password: PIHOLE_PASSWORD)
 
-# Authenticate at startup
 begin
   PIHOLE_CLIENT.login
   $stderr.puts "[pihole-mcp] Authenticated to #{PIHOLE_URL}"
@@ -56,7 +58,7 @@ rescue => e
   $stderr.puts "[pihole-mcp] Continuing; tools will report errors until Pi-hole is reachable."
 end
 
-# ── Register all tools ────────────────────────────────────────────────────────
+# ── Tools ─────────────────────────────────────────────────────────────────────
 
 ALL_TOOLS = [
   # Stats
@@ -64,28 +66,44 @@ ALL_TOOLS = [
   GetQueriesTool,
   GetTopDomainsTool,
   GetTopClientsTool,
+  GetRecentBlockedTool,
+  GetQueryTypesTool,
+  GetUpstreamsTool,
+  GetHistoryTool,
 
-  # Blocking status (read-only)
+  # Blocking
   GetBlockingStatusTool,
 
-  # Domain lists (read-only)
+  # Domains
   ListDomainsTool,
+  SearchDomainTool,
 
-  # Network / DHCP / Subscription lists (read-only)
+  # Network
   GetNetworkDevicesTool,
+  GetGatewayTool,
+  GetInterfacesTool,
+  GetClientSuggestionsTool,
+
+  # DHCP / Lists
   GetDhcpLeasesTool,
   GetListsTool,
+
+  # System info
+  GetVersionTool,
+  GetSystemInfoTool,
+  GetSensorsTool,
+  GetDiagnosisMessagesTool,
 ].freeze
 
-# ── Create & start MCP server ─────────────────────────────────────────────────
+# ── Server ────────────────────────────────────────────────────────────────────
 
 server = MCP::Server.new(
   name:    "pihole-mcp",
-  version: "1.0.0",
+  version: "1.1.0",
   tools:   ALL_TOOLS
 )
 
 transport = MCP::Server::Transports::StdioTransport.new(server)
 
-$stderr.puts "[pihole-mcp] Server ready. Listening on stdio..."
+$stderr.puts "[pihole-mcp] Server ready (#{ALL_TOOLS.size} tools). Listening on stdio..."
 transport.open
