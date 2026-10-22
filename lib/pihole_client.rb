@@ -47,19 +47,19 @@ class PiholeClient
   end
 
   def queries(limit: 100)
-    request(:get, "/api/queries", params: { limit: limit })
+    request(:get, "/api/queries", params: { length: limit })
   end
 
   def top_domains(limit: 10)
-    request(:get, "/api/stats/top_domains", params: { limit: limit })
+    request(:get, "/api/stats/top_domains", params: { count: limit })
   end
 
   def top_blocked_domains(limit: 10)
-    request(:get, "/api/stats/top_domains", params: { limit: limit, blocked: true })
+    request(:get, "/api/stats/top_domains", params: { count: limit, blocked: true })
   end
 
   def top_clients(limit: 10)
-    request(:get, "/api/stats/top_clients", params: { limit: limit })
+    request(:get, "/api/stats/top_clients", params: { count: limit })
   end
 
   def upstreams
