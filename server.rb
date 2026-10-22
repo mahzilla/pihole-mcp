@@ -104,5 +104,14 @@ server = MCP::Server.new(
 
 transport = MCP::Server::Transports::StdioTransport.new(server)
 
+# Release the Pi-hole API session on exit so seats aren't exhausted.
+# Runs on stdin EOF, SIGINT, and SIGTERM.
+at_exit do
+  PIHOLE_CLIENT.logout
+  $stderr.puts "[pihole-mcp] Logged out of #{PIHOLE_URL}"
+rescue => e
+  $stderr.puts "[pihole-mcp] Warning: Logout failed — #{e.message}"
+end
+
 $stderr.puts "[pihole-mcp] Server ready (#{ALL_TOOLS.size} tools). Listening on stdio..."
 transport.open
