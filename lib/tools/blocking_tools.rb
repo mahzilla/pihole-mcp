@@ -27,7 +27,7 @@ class GetBlockingStatusTool < MCP::Tool
 
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -49,7 +49,7 @@ class EnableBlockingTool < MCP::Tool
 
     MCP::Tool::Response.new([{ type: "text", text: "✅ Pi-hole blocking has been ENABLED." }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -93,6 +93,6 @@ class DisableBlockingTool < MCP::Tool
 
     MCP::Tool::Response.new([{ type: "text", text: msg }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end

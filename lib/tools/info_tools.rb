@@ -12,7 +12,7 @@ class GetRecentBlockedTool < MCP::Tool
     domain = data["domain"] || data.values.first
     MCP::Tool::Response.new([{ type: "text", text: "🚫 Most recently blocked: #{domain || "none"}" }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -36,7 +36,7 @@ class GetUpstreamsTool < MCP::Tool
     end
     MCP::Tool::Response.new([{ type: "text", text: "🌐 Upstream DNS Servers\n#{"─"*60}\n#{rows.join("\n")}" }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -53,7 +53,7 @@ class GetQueryTypesTool < MCP::Tool
     rows = types.map { |type, count| "  #{type.ljust(12)} #{count}" }
     MCP::Tool::Response.new([{ type: "text", text: "📊 Query Types\n#{"─"*30}\n#{rows.join("\n")}" }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -83,7 +83,7 @@ class GetHistoryTool < MCP::Tool
     text = "📈 Activity History (24h)\n#{"─"*60}\n  Total: #{total_queries} queries, #{total_blocked} blocked (#{pct}%)\n\n#{rows.join("\n")}"
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -97,7 +97,7 @@ class GetSystemInfoTool < MCP::Tool
     system = data["system"] || data
     cpu    = system["cpu"]    || {}
     mem    = system["memory"] || {}
-    disk   = system["disk"]   || {}
+    ram    = mem["ram"]  || {}
     uptime = system["uptime"]
 
     uptime_str = if uptime
@@ -106,17 +106,25 @@ class GetSystemInfoTool < MCP::Tool
       "N/A"
     end
 
+    load1 = cpu.dig("load", "percent", 0)
+    load_str = load1 ? "#{load1.round(1)}% (1m avg)" : "N/A"
+
+    mem_str = if ram["used"] && ram["total"]
+      "#{ram["used"]} / #{ram["total"]} KB (#{ram["%used"]&.round(1)}%)"
+    else
+      "N/A"
+    end
+
     text = <<~TEXT
       🖥️  System Information
       #{"─"*40}
       Uptime:   #{uptime_str}
-      CPU load: #{cpu["load"] || cpu["percent"] || "N/A"}
-      Memory:   #{mem["used_str"] || mem["used"] || "N/A"} / #{mem["total_str"] || mem["total"] || "N/A"}
-      Disk:     #{disk["used_str"] || disk["used"] || "N/A"} / #{disk["total_str"] || disk["total"] || "N/A"}
+      CPU load: #{load_str}
+      Memory:   #{mem_str}
     TEXT
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -126,17 +134,17 @@ class GetVersionTool < MCP::Tool
   annotations(title: "Get Version Info", read_only_hint: true, destructive_hint: false, idempotent_hint: true)
 
   def self.call
-    data = PIHOLE_CLIENT.version
-    rows = data.filter_map do |component, info|
+    components = PIHOLE_CLIENT.version["version"] || {}
+    rows = components.filter_map do |component, info|
       next unless info.is_a?(Hash)
-      ver    = info["version"] || info["local"] || "N/A"
-      latest = info["latest"]
-      update = latest && ver != latest ? " ⬆️  (#{latest} available)" : ""
-      "  #{component.ljust(12)} #{ver}#{update}"
+      local  = info.dig("local", "version")
+      remote = info.dig("remote", "version")
+      update = remote && local != remote ? " ⬆️  (#{remote} available)" : ""
+      "  #{component.ljust(12)} #{local || "N/A"}#{update}"
     end
     MCP::Tool::Response.new([{ type: "text", text: "🔖 Pi-hole Versions\n#{"─"*40}\n#{rows.join("\n")}" }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -146,15 +154,19 @@ class GetSensorsTool < MCP::Tool
   annotations(title: "Get Sensors", read_only_hint: true, destructive_hint: false, idempotent_hint: true)
 
   def self.call
-    data    = PIHOLE_CLIENT.sensors
-    sensors = data["sensors"] || data
+    sensors = PIHOLE_CLIENT.sensors.dig("sensors", "list") || []
     if sensors.empty?
       return MCP::Tool::Response.new([{ type: "text", text: "No sensor data available (may not be supported on this hardware)." }])
     end
-    rows = sensors.filter_map { |name, value| "  #{name.ljust(25)} #{value}" if value }
+    rows = sensors.flat_map do |sensor|
+      Array(sensor["temps"]).map do |t|
+        label = [sensor["name"], t["sensor"] || t["name"]].compact.join(" / ")
+        "  #{label.ljust(30)} #{t["value"]}°C"
+      end
+    end
     MCP::Tool::Response.new([{ type: "text", text: "🌡️  Sensors\n#{"─"*40}\n#{rows.join("\n")}" }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -179,93 +191,7 @@ class GetDiagnosisMessagesTool < MCP::Tool
     end
     MCP::Tool::Response.new([{ type: "text", text: "🩺 Diagnosis Messages (#{messages.size})\n#{"─"*60}\n#{rows.join("\n\n")}" }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
-class SearchDomainTool < MCP::Tool
-  tool_name "search_domain"
-  description "Search for a domain across all Pi-hole lists (allow, deny, gravity, regex) to see if and why it is blocked or allowed."
-  annotations(title: "Search Domain", read_only_hint: true, destructive_hint: false, idempotent_hint: true)
-
-  input_schema(
-    properties: { domain: { type: "string", description: "Domain to search for (e.g. ads.example.com)" } },
-    required: ["domain"]
-  )
-
-  def self.call(domain:)
-    data    = PIHOLE_CLIENT.search_domain(domain)
-    results = data["results"] || data["domains"] || []
-    return MCP::Tool::Response.new([{ type: "text", text: "🔍 '#{domain}' — not found in any Pi-hole list." }]) if results.empty?
-
-    rows = results.map do |r|
-      list    = r["list"]  || r["type"] || "unknown"
-      kind    = r["kind"]  || ""
-      enabled = r["enabled"] != false ? "✅" : "⏸️ "
-      match   = r["domain"] || r["match"] || domain
-      "#{enabled} [#{[list, kind].reject(&:empty?).join("/")}] #{match}"
-    end
-    text = "🔍 Search results for '#{domain}' (#{results.size} match#{results.size != 1 ? "es" : ""})\n#{"─"*60}\n#{rows.join("\n")}"
-    MCP::Tool::Response.new([{ type: "text", text: text }])
-  rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
-  end
-end
-
-class GetGatewayTool < MCP::Tool
-  tool_name "get_gateway"
-  description "Get information about the network gateway as seen by Pi-hole."
-  annotations(title: "Get Gateway Info", read_only_hint: true, destructive_hint: false, idempotent_hint: true)
-
-  def self.call
-    data = PIHOLE_CLIENT.gateway
-    gw   = data["gateway"] || data
-    rows = gw.filter_map { |k, v| "  #{k.ljust(20)} #{v}" if v }
-    MCP::Tool::Response.new([{ type: "text", text: "🔀 Gateway\n#{"─"*40}\n#{rows.join("\n")}" }])
-  rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
-  end
-end
-
-class GetInterfacesTool < MCP::Tool
-  tool_name "get_interfaces"
-  description "Get information about the network interfaces on the Pi-hole host."
-  annotations(title: "Get Network Interfaces", read_only_hint: true, destructive_hint: false, idempotent_hint: true)
-
-  def self.call
-    data       = PIHOLE_CLIENT.interfaces
-    interfaces = data["interfaces"] || []
-    return MCP::Tool::Response.new([{ type: "text", text: "No interface data available." }]) if interfaces.empty?
-
-    rows = interfaces.map do |iface|
-      name = iface["name"] || "?"
-      ips  = Array(iface["ipv4"]).map { |i| i["address"] || i }.join(", ")
-      mac  = iface["mac"] || ""
-      "  #{name.ljust(12)} #{ips.ljust(20)} #{mac}"
-    end
-    MCP::Tool::Response.new([{ type: "text", text: "🔌 Network Interfaces\n#{"─"*60}\n#{rows.join("\n")}" }])
-  rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
-  end
-end
-
-class GetClientSuggestionsTool < MCP::Tool
-  tool_name "get_client_suggestions"
-  description "Get a list of client/device suggestions based on what Pi-hole has seen on the network."
-  annotations(title: "Get Client Suggestions", read_only_hint: true, destructive_hint: false, idempotent_hint: true)
-
-  def self.call
-    data        = PIHOLE_CLIENT.client_suggestions
-    suggestions = data["suggestions"] || data["clients"] || []
-    return MCP::Tool::Response.new([{ type: "text", text: "No client suggestions available." }]) if suggestions.empty?
-
-    rows = suggestions.map do |c|
-      ip   = c["ip"]   || c
-      name = c["name"] || ""
-      name.empty? ? "  #{ip}" : "  #{ip.to_s.ljust(20)} #{name}"
-    end
-    MCP::Tool::Response.new([{ type: "text", text: "💡 Client Suggestions (#{suggestions.size})\n#{"─"*50}\n#{rows.join("\n")}" }])
-  rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
-  end
-end

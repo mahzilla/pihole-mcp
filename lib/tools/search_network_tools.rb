@@ -24,26 +24,28 @@ class SearchDomainTool < MCP::Tool
   )
 
   def self.call(domain:)
-    data    = PIHOLE_CLIENT.search_domain(domain)
-    results = data["results"] || data["domains"] || []
+    search   = PIHOLE_CLIENT.search_domain(domain)["search"] || {}
+    domains  = search["domains"] || []
+    gravity  = search["gravity"] || []
+    results  = domains + gravity
 
     if results.empty?
       return MCP::Tool::Response.new([{ type: "text", text: "🔍 '#{domain}' was not found on any Pi-hole list." }])
     end
 
     rows = results.map do |r|
-      list_type = r["type"]    || r["list_type"] || "unknown"
-      list_kind = r["kind"]    || ""
-      match     = r["domain"]  || r["match"]     || domain
-      enabled   = r["enabled"] != false ? "✅" : "⏸️ "
-      comment   = r["comment"].to_s.empty? ? "" : "  # #{r["comment"]}"
-      "#{enabled} [#{[list_type, list_kind].reject(&:empty?).join("/")}] #{match}#{comment}"
+      kind    = r["kind"] || (r.key?("address") ? "gravity" : "unknown")
+      match   = r["domain"] || domain
+      enabled = r["enabled"] != false ? "✅" : "⏸️ "
+      source  = r["address"] ? "  (#{r["address"]})" : ""
+      comment = r["comment"].to_s.empty? ? "" : "  # #{r["comment"]}"
+      "#{enabled} [#{r["type"] || "unknown"}/#{kind}] #{match}#{source}#{comment}"
     end
 
     text = "🔍 Search results for '#{domain}' (#{results.size} match#{"es" if results.size != 1})\n#{"─" * 60}\n#{rows.join("\n")}"
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -55,18 +57,20 @@ class GetGatewayTool < MCP::Tool
   annotations(title: "Get Gateway", read_only_hint: true, destructive_hint: false, idempotent_hint: true)
 
   def self.call
-    data = PIHOLE_CLIENT.gateway
-    gw   = data["gateway"] || data
+    routes = PIHOLE_CLIENT.gateway["gateway"] || []
 
-    if gw.empty?
+    if routes.empty?
       return MCP::Tool::Response.new([{ type: "text", text: "No gateway information available." }])
     end
 
-    rows = gw.map { |k, v| "  #{k.to_s.ljust(20)} #{v}" }
+    rows = routes.map do |r|
+      local = Array(r["local"]).join(", ")
+      "  #{r["interface"].to_s.ljust(10)} [#{r["family"]}]  #{r["address"]}  (local: #{local})"
+    end
     text = "🌐 Gateway\n#{"─" * 40}\n#{rows.join("\n")}"
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -86,12 +90,13 @@ class GetInterfacesTool < MCP::Tool
     end
 
     rows = interfaces.map do |iface|
-      name  = iface["name"]  || "unknown"
-      ip4   = Array(iface["ipv4"]).map { |a| a["address"] || a }.join(", ")
-      ip6   = Array(iface["ipv6"]).map { |a| a["address"] || a }.join(", ")
-      mac   = iface["mac"]   || iface["hwaddr"] || "N/A"
-      speed = iface["speed"] ? " #{iface["speed"]} Mbps" : ""
-      up    = iface["is_up"] != false ? "UP" : "DOWN"
+      name      = iface["name"] || "unknown"
+      addresses = Array(iface["addresses"])
+      ip4       = addresses.select { |a| a["family"] == "inet" }.map { |a| a["address"] }.join(", ")
+      ip6       = addresses.select { |a| a["family"] == "inet6" }.map { |a| a["address"] }.join(", ")
+      mac       = iface["address"] || "N/A"
+      speed     = iface["speed"] ? " #{iface["speed"]} Mbps" : ""
+      up        = iface["state"] == "up" ? "UP" : "DOWN"
 
       lines = ["  #{name.ljust(12)} [#{up}]#{speed}  MAC: #{mac}"]
       lines << "    IPv4: #{ip4}" unless ip4.empty?
@@ -102,7 +107,7 @@ class GetInterfacesTool < MCP::Tool
     text = "🔌 Network Interfaces (#{interfaces.size})\n#{"─" * 50}\n#{rows.join("\n")}"
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -114,22 +119,21 @@ class GetClientSuggestionsTool < MCP::Tool
   annotations(title: "Get Client Suggestions", read_only_hint: true, destructive_hint: false, idempotent_hint: true)
 
   def self.call
-    data    = PIHOLE_CLIENT.client_suggestions
-    clients = data["clients"] || data["suggestions"] || []
+    clients = PIHOLE_CLIENT.client_suggestions["clients"] || []
 
     if clients.empty?
       return MCP::Tool::Response.new([{ type: "text", text: "No client suggestions available." }])
     end
 
     rows = clients.map do |c|
-      ip   = c["ip"]   || c
-      name = c["name"] || c["hostname"] || ""
-      name.empty? ? "  #{ip}" : "  #{ip.ljust(20)} #{name}"
+      ip   = Array(c["addresses"]&.split(",")).first || "unknown"
+      name = c["names"].to_s.split(",").first || c["macVendor"] || ""
+      name.empty? ? "  #{ip}" : "  #{ip.ljust(45)} #{name}"
     end
 
-    text = "💡 Client Suggestions (#{clients.size})\n#{"─" * 50}\n#{rows.join("\n")}"
+    text = "💡 Client Suggestions (#{clients.size})\n#{"─" * 60}\n#{rows.join("\n")}"
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end

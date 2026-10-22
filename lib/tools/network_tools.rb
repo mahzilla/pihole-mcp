@@ -24,16 +24,17 @@ class GetNetworkDevicesTool < MCP::Tool
     end
 
     rows = devices.map do |d|
-      name  = Array(d["names"]).first || "unknown"
-      ips   = Array(d["ips"]).join(", ")
-      mac   = d["hwaddr"] || "N/A"
+      ip_entries = Array(d["ips"])
+      name = ip_entries.map { |i| i["name"] }.find { |n| n && !n.empty? } || "unknown"
+      ips  = ip_entries.map { |i| i["ip"] }.join(", ")
+      mac  = d["hwaddr"] || "N/A"
       "#{name.ljust(30)} #{ips.ljust(20)} MAC: #{mac}"
     end
 
     text = "🌐 Network Devices (#{devices.size})\n#{"─" * 70}\n#{rows.join("\n")}"
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -65,7 +66,7 @@ class GetDhcpLeasesTool < MCP::Tool
     text = "📡 DHCP Leases (#{leases.size})\n#{"─" * 60}\n#{rows.join("\n")}"
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -109,7 +110,7 @@ class GetListsTool < MCP::Tool
     text = "📚 Subscription Lists (#{lists.size})\n#{"─" * 80}\n#{rows.join("\n")}"
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -151,7 +152,7 @@ class AddListTool < MCP::Tool
 
     MCP::Tool::Response.new([{ type: "text", text: "✅ Added #{type}list: #{address}\nRun update_gravity to apply." }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -174,6 +175,6 @@ class UpdateGravityTool < MCP::Tool
     msg = data["message"] || "Gravity update triggered successfully."
     MCP::Tool::Response.new([{ type: "text", text: "🌌 #{msg}" }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end

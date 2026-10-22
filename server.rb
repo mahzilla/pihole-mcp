@@ -35,7 +35,6 @@ require_relative "lib/tools/blocking_tools"
 require_relative "lib/tools/domain_tools"
 require_relative "lib/tools/network_tools"
 require_relative "lib/tools/info_tools"
-require_relative "lib/tools/info_tools"
 require_relative "lib/tools/search_network_tools"
 
 # ── Configuration ─────────────────────────────────────────────────────────────

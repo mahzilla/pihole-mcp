@@ -50,7 +50,7 @@ class ListDomainsTool < MCP::Tool
     text = "📋 #{header} (#{domains.size} total)\n#{"─" * 60}\n#{rows.join("\n")}"
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
 
@@ -101,7 +101,7 @@ class AddDomainTool < MCP::Tool
     MCP::Tool::Response.new([{ type: "text", text: "#{emoji} Added '#{domain}' to #{type} list." }])
   rescue PiholeClient::ApiError => e
     msg = e.key == "database_error" ? "#{e.message} (domain may already be in list)" : e.message
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{msg}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{msg}" }], error: true)
   end
 end
 
@@ -139,6 +139,6 @@ class RemoveDomainTool < MCP::Tool
 
     MCP::Tool::Response.new([{ type: "text", text: "🗑️  Removed '#{domain}' from #{type} list." }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
