@@ -183,7 +183,17 @@ class PiholeClient
     login
   end
 
+  # Sessions expire after inactivity, so on a 401 re-login once and retry.
   def request(method, path, body: nil, params: {}, auth: true)
+    perform_request(method, path, body: body, params: params, auth: auth)
+  rescue ApiError => e
+    raise unless auth && e.code == 401 && @password
+
+    @sid = nil
+    perform_request(method, path, body: body, params: params, auth: auth)
+  end
+
+  def perform_request(method, path, body: nil, params: {}, auth: true)
     ensure_authenticated! if auth
 
     uri = URI("#{@base_url}#{path}")
