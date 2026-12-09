@@ -15,8 +15,7 @@ class GetNetworkDevicesTool < MCP::Tool
   )
 
   def self.call
-    client = PIHOLE_CLIENT
-    data    = client.network_devices
+    data    = PIHOLE_CLIENT.network_devices
     devices = data["devices"] || []
 
     if devices.empty?
@@ -51,8 +50,7 @@ class GetDhcpLeasesTool < MCP::Tool
   )
 
   def self.call
-    client = PIHOLE_CLIENT
-    data   = client.dhcp_leases
+    data   = PIHOLE_CLIENT.dhcp_leases
     leases = data["leases"] || []
 
     if leases.empty?
@@ -93,8 +91,7 @@ class GetListsTool < MCP::Tool
   )
 
   def self.call(type: nil)
-    client = PIHOLE_CLIENT
-    data   = client.lists(type: type)
+    data   = PIHOLE_CLIENT.lists(type: type)
     lists  = data["lists"] || []
 
     if lists.empty?
@@ -109,71 +106,6 @@ class GetListsTool < MCP::Tool
 
     text = "📚 Subscription Lists (#{lists.size})\n#{"─" * 80}\n#{rows.join("\n")}"
     MCP::Tool::Response.new([{ type: "text", text: text }])
-  rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
-  end
-end
-
-# Add a subscription list
-class AddListTool < MCP::Tool
-  tool_name "add_list"
-  description "Add a new subscription blocklist or allowlist URL to Pi-hole. Run update_gravity after adding to apply changes."
-
-  annotations(
-    title: "Add Subscription List",
-    read_only_hint: false,
-    destructive_hint: false,
-    idempotent_hint: false
-  )
-
-  input_schema(
-    properties: {
-      address: {
-        type: "string",
-        description: "URL of the list (e.g. https://somehost.com/list.txt)"
-      },
-      type: {
-        type: "string",
-        description: "List type: block (default) or allow",
-        enum: %w[block allow],
-        default: "block"
-      },
-      comment: {
-        type: "string",
-        description: "Optional comment/note"
-      }
-    },
-    required: ["address"]
-  )
-
-  def self.call(address:, type: "block", comment: "Added via MCP")
-    client = PIHOLE_CLIENT
-    client.add_list(address: address, type: type, comment: comment)
-
-    MCP::Tool::Response.new([{ type: "text", text: "✅ Added #{type}list: #{address}\nRun update_gravity to apply." }])
-  rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
-  end
-end
-
-# Trigger gravity update
-class UpdateGravityTool < MCP::Tool
-  tool_name "update_gravity"
-  description "Trigger a Pi-hole gravity update to download and refresh all subscription block/allow lists. This may take a minute or more to complete."
-
-  annotations(
-    title: "Update Gravity",
-    read_only_hint: false,
-    destructive_hint: false,
-    idempotent_hint: true
-  )
-
-  def self.call
-    client = PIHOLE_CLIENT
-    data   = client.gravity_update
-
-    msg = data["message"] || "Gravity update triggered successfully."
-    MCP::Tool::Response.new([{ type: "text", text: "🌌 #{msg}" }])
   rescue PiholeClient::ApiError => e
     MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end

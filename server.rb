@@ -4,29 +4,17 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # Pi-hole MCP Server
 #
-# Usage:
-#   PIHOLE_URL=http://pi.hole PIHOLE_PASSWORD=yourpassword ruby server.rb
+# Exposes read-only Pi-hole v6 tools to MCP clients (Claude Desktop, Claude
+# Code, and others) over stdio. See README.md for setup.
 #
-# Environment variables:
+# Configuration comes from environment variables, optionally loaded from a
+# .env file next to this script (copy .env.example to get started):
 #   PIHOLE_URL       Pi-hole base URL (default: http://pi.hole)
-#   PIHOLE_PASSWORD  Pi-hole web interface password (leave unset if no password)
-#
-# Claude Desktop config example (claude_desktop_config.json):
-#   {
-#     "mcpServers": {
-#       "pihole": {
-#         "command": "/bin/bash",
-#         "args": ["/path/to/pihole-mcp/run.sh"],
-#         "env": {
-#           "PIHOLE_URL": "http://pi.hole",
-#           "PIHOLE_PASSWORD": "your_app_password"
-#         }
-#       }
-#     }
-#   }
+#   PIHOLE_PASSWORD  Pi-hole web or app password (leave unset if none)
 # ─────────────────────────────────────────────────────────────────────────────
 
-$LOAD_PATH.unshift(File.expand_path("lib", File.dirname(__FILE__)))
+require "dotenv"
+Dotenv.load(File.join(__dir__, ".env"))
 
 require "mcp"
 require_relative "lib/pihole_client"
@@ -40,9 +28,9 @@ require_relative "lib/tools/search_network_tools"
 # ── Configuration ─────────────────────────────────────────────────────────────
 
 PIHOLE_URL      = ENV.fetch("PIHOLE_URL", "http://pi.hole")
-PIHOLE_PASSWORD = ENV["PIHOLE_PASSWORD"]
+PIHOLE_PASSWORD = ENV["PIHOLE_PASSWORD"].to_s.empty? ? nil : ENV["PIHOLE_PASSWORD"]
 
-# ── Shared Pi-hole client (global constant, accessible by all tools) ──────────
+# ── Shared Pi-hole client, used by every tool ─────────────────────────────────
 
 PIHOLE_CLIENT = PiholeClient.new(base_url: PIHOLE_URL, password: PIHOLE_PASSWORD)
 
@@ -50,10 +38,10 @@ begin
   PIHOLE_CLIENT.login
   $stderr.puts "[pihole-mcp] Authenticated to #{PIHOLE_URL}"
 rescue PiholeClient::ApiError => e
-  $stderr.puts "[pihole-mcp] Warning: Authentication failed — #{e.message}"
-  $stderr.puts "[pihole-mcp] Continuing; unauthenticated read-only endpoints may still work."
+  $stderr.puts "[pihole-mcp] Warning: Could not log in: #{e.message}"
+  $stderr.puts "[pihole-mcp] Continuing; tools will report errors until Pi-hole accepts requests."
 rescue => e
-  $stderr.puts "[pihole-mcp] Warning: Could not connect to Pi-hole — #{e.message}"
+  $stderr.puts "[pihole-mcp] Warning: Could not connect to Pi-hole: #{e.message}"
   $stderr.puts "[pihole-mcp] Continuing; tools will report errors until Pi-hole is reachable."
 end
 
@@ -107,10 +95,9 @@ transport = MCP::Server::Transports::StdioTransport.new(server)
 # Release the Pi-hole API session on exit so seats aren't exhausted.
 # Runs on stdin EOF, SIGINT, and SIGTERM.
 at_exit do
-  PIHOLE_CLIENT.logout
-  $stderr.puts "[pihole-mcp] Logged out of #{PIHOLE_URL}"
+  $stderr.puts "[pihole-mcp] Logged out of #{PIHOLE_URL}" if PIHOLE_CLIENT.logout
 rescue => e
-  $stderr.puts "[pihole-mcp] Warning: Logout failed — #{e.message}"
+  $stderr.puts "[pihole-mcp] Warning: Logout failed: #{e.message}"
 end
 
 $stderr.puts "[pihole-mcp] Server ready (#{ALL_TOOLS.size} tools). Listening on stdio..."

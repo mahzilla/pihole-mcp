@@ -34,10 +34,12 @@ class PiholeClient
     data
   end
 
+  # Returns true if a session was open and has been closed.
   def logout
-    return unless @sid
+    return false unless @sid
     request(:delete, "/api/auth")
     @sid = nil
+    true
   end
 
   # ── Stats ─────────────────────────────────────────────────────────────────────
@@ -84,12 +86,6 @@ class PiholeClient
     request(:get, "/api/dns/blocking")
   end
 
-  def set_blocking(enabled:, duration: nil)
-    body = { blocking: enabled }
-    body[:timer] = duration if duration
-    request(:post, "/api/dns/blocking", body: body)
-  end
-
   # ── Domains ───────────────────────────────────────────────────────────────────
 
   def list_domains(type: nil)
@@ -97,23 +93,11 @@ class PiholeClient
     request(:get, "/api/domains", params: params)
   end
 
-  def add_domain(domain:, type: "deny", comment: "Added via MCP", enabled: true)
-    request(:post, "/api/domains/#{type}", body: { domain: domain, comment: comment, enabled: enabled })
-  end
-
-  def delete_domain(domain:, type: "deny")
-    request(:delete, "/api/domains/#{type}/#{URI.encode_uri_component(domain)}")
-  end
-
   def search_domain(domain)
     request(:get, "/api/search/#{URI.encode_uri_component(domain)}")
   end
 
   # ── Clients ───────────────────────────────────────────────────────────────────
-
-  def clients
-    request(:get, "/api/clients")
-  end
 
   def client_suggestions
     request(:get, "/api/clients/_suggestions")
@@ -157,23 +141,11 @@ class PiholeClient
     request(:get, "/api/info/messages")
   end
 
-  # ── Gravity / Lists ───────────────────────────────────────────────────────────
-
-  def gravity_update
-    request(:post, "/api/action/gravity")
-  end
+  # ── Lists ─────────────────────────────────────────────────────────────────
 
   def lists(type: nil)
     params = type ? { type: type } : {}
     request(:get, "/api/lists", params: params)
-  end
-
-  def add_list(address:, type: "block", comment: "Added via MCP", enabled: true)
-    request(:post, "/api/lists", body: { address: address, type: type, comment: comment, enabled: enabled })
-  end
-
-  def delete_list(id:)
-    request(:delete, "/api/lists/#{id}")
   end
 
   private
@@ -208,9 +180,7 @@ class PiholeClient
     req_class = {
       get:    Net::HTTP::Get,
       post:   Net::HTTP::Post,
-      delete: Net::HTTP::Delete,
-      patch:  Net::HTTP::Patch,
-      put:    Net::HTTP::Put
+      delete: Net::HTTP::Delete
     }.fetch(method)
 
     req = req_class.new(uri)
@@ -221,6 +191,8 @@ class PiholeClient
 
     response = http.request(req)
     parse_response(response)
+  rescue SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError => e
+    raise ApiError.new("Could not reach Pi-hole at #{@base_url}: #{e.message}")
   end
 
   def parse_response(response)

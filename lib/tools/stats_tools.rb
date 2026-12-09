@@ -18,8 +18,7 @@ class GetSummaryTool < MCP::Tool
   )
 
   def self.call
-    client = PIHOLE_CLIENT
-    data   = client.summary
+    data   = PIHOLE_CLIENT.summary
 
     stats   = data["queries"] || {}
     clients = data["clients"] || {}
@@ -39,9 +38,14 @@ class GetSummaryTool < MCP::Tool
 
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message} (#{e.key})" }], error: true)
+    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}#{" (#{e.key})" if e.key}" }], error: true)
   end
 end
+
+# Query statuses that mean Pi-hole blocked the request.
+BLOCKED_QUERY_STATUSES = %w[GRAVITY DENYLIST REGEX GRAVITY_CNAME REGEX_CNAME DENYLIST_CNAME
+                            EXTERNAL_BLOCKED_IP EXTERNAL_BLOCKED_NULL EXTERNAL_BLOCKED_NXRA
+                            EXTERNAL_BLOCKED_EDE15 SPECIAL_DOMAIN].freeze
 
 # Returns recent DNS query logs
 class GetQueriesTool < MCP::Tool
@@ -67,23 +71,18 @@ class GetQueriesTool < MCP::Tool
 
   def self.call(limit: 20)
     limit  = [[limit.to_i, 1].max, 100].min
-    client = PIHOLE_CLIENT
-    data   = client.queries(limit: limit)
+    data   = PIHOLE_CLIENT.queries(limit: limit)
 
     queries = data["queries"] || []
     if queries.empty?
       return MCP::Tool::Response.new([{ type: "text", text: "No recent queries found." }])
     end
 
-    blocked_statuses = %w[GRAVITY DENYLIST REGEX GRAVITY_CNAME REGEX_CNAME DENYLIST_CNAME
-                          EXTERNAL_BLOCKED_IP EXTERNAL_BLOCKED_NULL EXTERNAL_BLOCKED_NXRA
-                          EXTERNAL_BLOCKED_EDE15 SPECIAL_DOMAIN]
-
     rows = queries.map do |q|
       status = q["status"] || "unknown"
-      flag   = blocked_statuses.include?(status) ? "🚫" : "✅"
-      client = q["client"].is_a?(Hash) ? (q["client"]["name"] || q["client"]["ip"]) : q["client"]
-      "#{flag} #{q["domain"]&.ljust(50)} #{status.ljust(20)} client: #{client}"
+      flag   = BLOCKED_QUERY_STATUSES.include?(status) ? "🚫" : "✅"
+      source = q["client"].is_a?(Hash) ? (q["client"]["name"] || q["client"]["ip"]) : q["client"]
+      "#{flag} #{q["domain"]&.ljust(50)} #{status.ljust(20)} client: #{source}"
     end
 
     text = "🔍 Last #{queries.size} DNS Queries\n#{"─" * 80}\n#{rows.join("\n")}"
@@ -158,8 +157,7 @@ class GetTopClientsTool < MCP::Tool
 
   def self.call(limit: 10)
     limit  = [[limit.to_i, 1].max, 50].min
-    client = PIHOLE_CLIENT
-    data   = client.top_clients(limit: limit)
+    data   = PIHOLE_CLIENT.top_clients(limit: limit)
 
     clients = data["top_sources"] || data["clients"] || []
     if clients.empty?
@@ -170,7 +168,7 @@ class GetTopClientsTool < MCP::Tool
       name = c["name"] || c["ip"] || "unknown"
       ip   = c["ip"]   || ""
       label = name == ip ? name : "#{name} (#{ip})"
-      "#{i.to_s.rjust(2)}. #{label&.ljust(50)} #{c["count"]} queries"
+      "#{i.to_s.rjust(2)}. #{label.ljust(50)} #{c["count"]} queries"
     end
 
     text = "💻 Top #{clients.size} Clients\n#{"─" * 70}\n#{rows.join("\n")}"
