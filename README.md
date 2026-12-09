@@ -176,9 +176,10 @@ The server connects to a single Pi-hole. If you run more than one, add a separat
 bundle exec rake        # lint, then tests
 bundle exec rake test   # tests only
 bundle exec rake lint   # RuboCop only
+bundle exec rake audit  # check gems for known vulnerabilities
 ```
 
-The tests mock the Pi-hole API with WebMock, so they don't need a real Pi-hole. GitHub Actions runs RuboCop and the tests on every push and pull request.
+The tests mock the Pi-hole API with WebMock, so they don't need a real Pi-hole. GitHub Actions runs RuboCop, bundler-audit, and the tests on every push and pull request.
 
 Project layout:
 
@@ -188,6 +189,14 @@ lib/pihole_client.rb         Pi-hole v6 REST API client (auth, retries, errors)
 lib/tools/                   One MCP tool class per tool, grouped by area
 test/                        Minitest tests with a mocked Pi-hole API
 ```
+
+## Security
+
+- The server only reads from Pi-hole. It has no tools that change settings, lists, or blocking.
+- Keep your password in `.env` or your MCP client's config, never in code. `.env` is gitignored.
+- Dependabot opens weekly pull requests for gem and GitHub Actions updates, bundler-audit checks every build for gems with known vulnerabilities, and CodeQL scans the code.
+
+If you find a security problem, please report it privately through GitHub's "Report a vulnerability" button on the Security tab rather than opening a public issue.
 
 ## License
 
