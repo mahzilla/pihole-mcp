@@ -2,15 +2,26 @@
 
 require 'mcp'
 
-DOMAIN_TYPES = %w[allow deny allow_regex deny_regex allow_wildcard deny_wildcard].freeze
+# Filter name => [type, kind] for Pi-hole v6's /api/domains/{type}/{kind}.
+# A nil kind means both exact and regex entries. Wildcard entries are
+# stored as regex in v6, so they show up under the regex filters.
+DOMAIN_FILTERS = {
+  'allow' => ['allow', nil],
+  'deny' => ['deny', nil],
+  'allow_exact' => %w[allow exact],
+  'deny_exact' => %w[deny exact],
+  'allow_regex' => %w[allow regex],
+  'deny_regex' => %w[deny regex]
+}.freeze
 
 # List domains on allow/deny lists
 class ListDomainsTool < MCP::Tool
   tool_name 'list_domains'
   description <<~DESC
-    List domains currently on Pi-hole's allow or deny lists.
-    Specify a type to filter: allow, deny, allow_regex, deny_regex,
-    allow_wildcard, deny_wildcard. Leave blank to list all domains.
+    List domains on Pi-hole's allow or deny lists. Filter with type:
+    allow or deny (exact and regex entries), allow_exact, deny_exact,
+    allow_regex, or deny_regex. Wildcard entries are regex entries.
+    Leave type blank to list all domains.
   DESC
 
   annotations(
@@ -24,14 +35,15 @@ class ListDomainsTool < MCP::Tool
     properties: {
       type: {
         type: 'string',
-        description: 'Filter by list type: allow, deny, allow_regex, deny_regex, allow_wildcard, deny_wildcard',
-        enum: DOMAIN_TYPES
+        description: 'Filter: allow, deny, allow_exact, deny_exact, allow_regex, deny_regex',
+        enum: DOMAIN_FILTERS.keys
       }
     }
   )
 
   def self.call(type: nil)
-    data    = PIHOLE_CLIENT.list_domains(type: type)
+    list_type, kind = DOMAIN_FILTERS[type]
+    data    = PIHOLE_CLIENT.list_domains(type: list_type, kind: kind)
     domains = data['domains'] || []
 
     if domains.empty?
@@ -43,7 +55,8 @@ class ListDomainsTool < MCP::Tool
     rows   = domains.map do |d|
       flag    = d['enabled'] ? '✅' : '⏸️ '
       comment = d['comment'].to_s.empty? ? '' : "  # #{d['comment']}"
-      "#{flag} [#{d['type']}] #{d['domain']}#{comment}"
+      label   = [d['type'], d['kind']].compact.join('/')
+      "#{flag} [#{label}] #{d['domain']}#{comment}"
     end
 
     text = "📋 #{header} (#{domains.size} total)\n#{'─' * 60}\n#{rows.join("\n")}"

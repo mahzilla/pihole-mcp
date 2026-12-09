@@ -30,7 +30,7 @@ The server exposes 21 tools.
 | Tool | What it does |
 |---|---|
 | `get_blocking_status` | Whether blocking is on, and how long any temporary pause has left |
-| `list_domains` | Your allow and deny list entries, including regex and wildcard rules |
+| `list_domains` | Your allow and deny list entries, exact or regex (wildcards are regex in Pi-hole v6) |
 | `search_domain` | Finds every list or rule that matches a domain, so you can see why it's blocked or allowed |
 | `get_lists` | Your subscribed blocklists and allowlists |
 

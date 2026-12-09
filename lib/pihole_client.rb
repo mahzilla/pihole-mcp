@@ -89,9 +89,11 @@ class PiholeClient
 
   # ── Domains ───────────────────────────────────────────────────────────────────
 
-  def list_domains(type: nil)
-    params = type ? { type: type } : {}
-    request(:get, '/api/domains', params: params)
+  # Pi-hole v6 filters in the path: /api/domains/{allow|deny}/{exact|regex}.
+  # Query parameters are ignored, so they can't be used to filter.
+  def list_domains(type: nil, kind: nil)
+    path = ['/api/domains', type, (kind if type)].compact.join('/')
+    request(:get, path)
   end
 
   def search_domain(domain)

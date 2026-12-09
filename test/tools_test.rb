@@ -61,6 +61,24 @@ class ToolsTest < PiholeTest
     assert_equal '🚫 Most recently blocked: ads.example.com', text
   end
 
+  def test_list_domains_filters_by_type_and_kind_in_the_path
+    domains = [{ domain: '(^|\\.)ads\\.example\\.com$', type: 'deny', kind: 'regex', enabled: true }]
+    stub_api('/api/domains/deny/regex', { domains: domains })
+
+    text = text_of(ListDomainsTool.call(type: 'deny_regex'))
+
+    assert_match(/deny_regex \(1 total\)/, text)
+    assert_match(%r{\[deny/regex\] \(\^\|\\\.\)ads}, text)
+  end
+
+  def test_list_domains_with_only_a_type_includes_every_kind
+    stub_api('/api/domains/allow', { domains: [] })
+
+    text = text_of(ListDomainsTool.call(type: 'allow'))
+
+    assert_equal 'No domains found (type: allow).', text
+  end
+
   def test_search_domain_reports_no_matches
     stub_api('/api/search/nothing.example.com', { search: { domains: [], gravity: [] } })
 
