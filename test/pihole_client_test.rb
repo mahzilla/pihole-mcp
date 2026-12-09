@@ -4,9 +4,9 @@ require "test_helper"
 
 class PiholeClientTest < PiholeTest
   def test_logs_in_once_and_sends_the_session_id
-    stub_request(:get, "#{PIHOLE_TEST_URL}/api/stats/summary")
-      .with(headers: { "sid" => "test-sid" })
-      .to_return(json_response({ queries: { total: 1 } }))
+    stub_request(:get, "#{PIHOLE_TEST_URL}/api/stats/summary").
+      with(headers: { "sid" => "test-sid" }).
+      to_return(json_response({ queries: { total: 1 } }))
 
     2.times { PIHOLE_CLIENT.summary }
 
@@ -14,9 +14,9 @@ class PiholeClientTest < PiholeTest
   end
 
   def test_logs_in_again_and_retries_when_the_session_expires
-    stub_request(:get, "#{PIHOLE_TEST_URL}/api/stats/summary")
-      .to_return(json_response({ error: { key: "unauthorized", message: "Unauthorized" } }, status: 401))
-      .then.to_return(json_response({ queries: { total: 42 } }))
+    stub_request(:get, "#{PIHOLE_TEST_URL}/api/stats/summary").
+      to_return(json_response({ error: { key: "unauthorized", message: "Unauthorized" } }, status: 401)).
+      then.to_return(json_response({ queries: { total: 42 } }))
 
     data = PIHOLE_CLIENT.summary
 
@@ -37,8 +37,8 @@ class PiholeClientTest < PiholeTest
   def test_accepts_responses_with_duplicate_keys
     # Real Pi-hole search output repeats "type" inside one result.
     body = '{"search":{"domains":[],"gravity":[{"domain":"ads.example.com","type":"block","type":"gravity"}]}}'
-    stub_request(:get, "#{PIHOLE_TEST_URL}/api/search/ads.example.com")
-      .to_return(status: 200, body: body, headers: { "Content-Type" => "application/json" })
+    stub_request(:get, "#{PIHOLE_TEST_URL}/api/search/ads.example.com").
+      to_return(status: 200, body: body, headers: { "Content-Type" => "application/json" })
 
     result = PIHOLE_CLIENT.search_domain("ads.example.com")
 

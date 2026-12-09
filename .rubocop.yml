@@ -45,3 +45,6 @@ Minitest/MultipleAssertions:
 Naming/PredicateMethod:
   AllowedMethods:
     - logout
+
+Layout/DotPosition:
+  EnforcedStyle: trailing

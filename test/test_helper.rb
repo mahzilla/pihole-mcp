@@ -16,8 +16,8 @@ class PiholeTest < Minitest::Test
   def setup
     WebMock.disable_net_connect!
     PIHOLE_CLIENT.instance_variable_set(:@sid, nil)
-    @auth_stub = stub_request(:post, "#{PIHOLE_TEST_URL}/api/auth")
-                 .to_return(json_response({ session: { valid: true, sid: "test-sid" } }))
+    @auth_stub = stub_request(:post, "#{PIHOLE_TEST_URL}/api/auth").
+                 to_return(json_response({ session: { valid: true, sid: "test-sid" } }))
   end
 
   def json_response(body, status: 200)
