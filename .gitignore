@@ -1,0 +1,15 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Personal notes kept out of the public repo
+IMPROVEMENTS.md
+
+# OS and editor files
+.DS_Store
+*.swp
+
+# Bundler
+/.bundle/
+/vendor/bundle/

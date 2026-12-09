@@ -1,155 +1,192 @@
 # Pi-hole MCP Server
 
-A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server for controlling and monitoring **Pi-hole v6** via its REST API, built with the official [`mcp` Ruby gem](https://github.com/modelcontextprotocol/ruby-sdk).
+[![Tests](https://github.com/mahzilla/pihole-mcp/actions/workflows/test.yml/badge.svg)](https://github.com/mahzilla/pihole-mcp/actions/workflows/test.yml)
 
----
+An [MCP](https://modelcontextprotocol.io) server that lets Claude (or any MCP client) look at your [Pi-hole](https://pi-hole.net). Ask questions like "what got blocked in the last hour?" or "why is this site being blocked?" in plain English, and Claude answers using live data from your Pi-hole.
 
-## Features
+It talks to the Pi-hole v6 REST API and is written in Ruby with the official [`mcp` gem](https://github.com/modelcontextprotocol/ruby-sdk).
 
-| Category | Tool | Description |
-|---|---|---|
-| **Stats** | `get_summary` | Queries today, % blocked, gravity size, blocking status |
-| | `get_queries` | Recent DNS query log |
-| | `get_top_domains` | Top queried and blocked domains |
-| | `get_top_clients` | Top network clients by query count |
-| **Blocking** | `get_blocking_status` | Check if blocking is on/off |
-| | `enable_blocking` | Turn blocking on |
-| | `disable_blocking` | Turn blocking off (optionally for N seconds) |
-| **Domains** | `list_domains` | List allow/deny list entries |
-| | `add_domain` | Add domain to allow or deny list |
-| | `remove_domain` | Remove domain from a list |
-| **Network** | `get_network_devices` | All devices Pi-hole has seen |
-| | `get_dhcp_leases` | Active DHCP leases |
-| **Lists** | `get_lists` | Subscription blocklist/allowlist URLs |
-| | `add_list` | Add a new subscription list URL |
-| | `update_gravity` | Refresh gravity (download all lists) |
+The server is **read only** on purpose. It can't change your blocking settings, lists, or config, so it's safe to leave connected.
 
----
+## What it can do
+
+The server exposes 21 tools.
+
+**Stats**
+
+| Tool | What it does |
+|---|---|
+| `get_summary` | Today's totals: queries, blocked count and percent, unique domains, active clients, gravity size |
+| `get_queries` | The most recent DNS queries, marked as allowed or blocked (up to 100) |
+| `get_top_domains` | The most queried and the most blocked domains |
+| `get_top_clients` | The devices making the most DNS queries |
+| `get_recent_blocked` | The domain that was blocked most recently |
+| `get_query_types` | Breakdown of query types (A, AAAA, HTTPS, and so on) |
+| `get_upstreams` | Which upstream DNS servers are answering and how often |
+| `get_history` | Query and block counts over the last 24 hours |
+
+**Blocking and lists**
+
+| Tool | What it does |
+|---|---|
+| `get_blocking_status` | Whether blocking is on, and how long any temporary pause has left |
+| `list_domains` | Your allow and deny list entries, including regex and wildcard rules |
+| `search_domain` | Finds every list or rule that matches a domain, so you can see why it's blocked or allowed |
+| `get_lists` | Your subscribed blocklists and allowlists |
+
+**Network**
+
+| Tool | What it does |
+|---|---|
+| `get_network_devices` | Devices Pi-hole has seen, with names, IPs, and MAC addresses |
+| `get_client_suggestions` | Clients Pi-hole knows about, useful when setting up groups |
+| `get_dhcp_leases` | Current DHCP leases, if Pi-hole is your DHCP server |
+| `get_gateway` | The network gateway as Pi-hole sees it |
+| `get_interfaces` | Network interfaces on the Pi-hole host |
+
+**System**
+
+| Tool | What it does |
+|---|---|
+| `get_version` | Pi-hole, FTL, and web interface versions, and whether updates are available |
+| `get_system_info` | Uptime, CPU load, and memory use on the Pi-hole host |
+| `get_sensors` | Hardware sensor readings like CPU temperature |
+| `get_diagnosis_messages` | Warnings and errors Pi-hole has flagged |
 
 ## Requirements
 
-- Ruby 3.1+
-- Pi-hole v6 (the v6 REST API is required; v5 uses a different API)
-- `bundler`
+- Ruby 3.2 or newer, plus Bundler
+- Pi-hole v6 (v5 uses a different API and won't work)
+- A machine that can reach your Pi-hole over the network
 
----
-
-## Setup
-
-### 1. Install dependencies
+## Install
 
 ```bash
+git clone https://github.com/mahzilla/pihole-mcp.git
 cd pihole-mcp
 bundle install
 ```
 
-### 2. Configure environment variables
+## Setup
 
-| Variable | Default | Description |
-|---|---|---|
-| `PIHOLE_URL` | `http://pi.hole` | Base URL to your Pi-hole instance |
-| `PIHOLE_PASSWORD` | *(unset)* | Your Pi-hole web password. Leave unset if no password is configured. |
-
-### 3. Run the server
+Copy the example config and fill in your details:
 
 ```bash
-PIHOLE_URL=http://pi.hole PIHOLE_PASSWORD=mysecretpassword ruby server.rb
+cp .env.example .env
 ```
 
----
+| Variable | Default | What it is |
+|---|---|---|
+| `PIHOLE_URL` | `http://pi.hole` | Base URL of your Pi-hole, like `http://192.168.0.53` |
+| `PIHOLE_PASSWORD` | unset | Your Pi-hole password. Leave it blank if your Pi-hole has none. |
 
-## Claude Desktop Integration
+`.env` is gitignored, so your password won't end up in a commit. Variables set in your shell or in your MCP client's config take priority over `.env`.
 
-Add this to your `claude_desktop_config.json` (usually at `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS):
+**Tip:** use an app password instead of your main web password. In the Pi-hole web interface, turn on Expert mode, go to Settings, then Web interface / API, and choose "Configure app password". Since this server only reads data, the app password doesn't need any extra permissions.
+
+To check that everything works, start the server by hand:
+
+```bash
+./run.sh
+```
+
+You should see `Authenticated to ...` and `Server ready (21 tools)`. Press Ctrl+C to stop it.
+
+## Connect it to Claude
+
+Both examples use `run.sh`, which works with RVM or a plain Ruby install and picks up your `.env`. Replace `/path/to/pihole-mcp` with the real path.
+
+### Claude Code
+
+```bash
+claude mcp add pihole -- /path/to/pihole-mcp/run.sh
+```
+
+Add `--scope user` to make it available in every project. If you'd rather not use a `.env` file, pass the settings directly:
+
+```bash
+claude mcp add pihole \
+  -e PIHOLE_URL=http://pi.hole \
+  -e PIHOLE_PASSWORD=your-app-password \
+  -- /path/to/pihole-mcp/run.sh
+```
+
+### Claude Desktop
+
+Open Settings, then Developer, then Edit Config, and add this to `claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
     "pihole": {
-      "command": "ruby",
-      "args": ["/absolute/path/to/pihole-mcp/server.rb"],
+      "command": "/path/to/pihole-mcp/run.sh"
+    }
+  }
+}
+```
+
+If you're not using `.env`, add an `env` block:
+
+```json
+{
+  "mcpServers": {
+    "pihole": {
+      "command": "/path/to/pihole-mcp/run.sh",
       "env": {
         "PIHOLE_URL": "http://pi.hole",
-        "PIHOLE_PASSWORD": "your_password_here"
+        "PIHOLE_PASSWORD": "your-app-password"
       }
     }
   }
 }
 ```
 
-Then restart Claude Desktop. You can now ask Claude things like:
+Restart Claude Desktop and the Pi-hole tools will show up.
 
-- *"Show me my Pi-hole stats"*
-- *"What are the top blocked domains today?"*
-- *"Block ads.doubleclick.net"*
-- *"Disable Pi-hole for 5 minutes"*
-- *"What devices are on my network?"*
-- *"Add this blocklist URL: https://..."*
+## Example conversation
 
----
+> **You:** My smart TV app keeps failing to load. Is Pi-hole blocking something?
+>
+> **Claude:** *(calls `get_queries` and `search_domain`)* In the last 100 queries, the TV at 192.168.0.40 was blocked 12 times, all for `cdn.example-tv.com`. That domain matches a rule in one of your subscribed blocklists. Everything else from the TV is going through fine.
+>
+> **You:** Is blocking even turned on right now?
+>
+> **Claude:** *(calls `get_blocking_status`)* Yes, blocking is enabled with no temporary pause.
+>
+> **You:** How's the Pi-hole itself doing?
+>
+> **Claude:** *(calls `get_system_info` and `get_version`)* It's been up for 12 days with low CPU load and about 30% memory use. There's an FTL update available if you want to run `pihole -up`.
 
-## Pi-hole v6 Authentication Notes
+Other things to try:
 
-Pi-hole v6 uses **session-based authentication** (SID):
+- "Give me today's Pi-hole summary."
+- "Which device makes the most DNS queries?"
+- "What are the top blocked domains today?"
+- "Are there any Pi-hole warnings I should know about?"
 
-1. `POST /api/auth` with your password → receives a session ID (SID)
-2. All subsequent requests include the SID as a `sid` header
-3. Sessions expire after inactivity; the server logs in at startup
+## How it works
 
-**No password set?** If your Pi-hole has no web password configured, leave `PIHOLE_PASSWORD` unset. Read-only endpoints work without auth; write endpoints still require a password.
+Pi-hole v6 uses session-based auth. The server logs in once at startup, reuses that session for every tool call, logs in again automatically if the session expires, and logs out when it exits. Logging out matters because Pi-hole limits how many API sessions can be open at once.
 
-**App passwords**: If using a Pi-hole app password (not the main password), make sure `webserver.api.app_sudo` is enabled in your Pi-hole settings for write operations.
+The server connects to a single Pi-hole. If you run more than one, add a separate server entry for each with its own `PIHOLE_URL`.
 
----
+## Development
 
-## Project Structure
-
-```
-pihole-mcp/
-├── server.rb                  # Entry point — creates & starts MCP server
-├── Gemfile
-├── README.md
-└── lib/
-    ├── pihole_client.rb       # Pi-hole v6 REST API client
-    └── tools/
-        ├── stats_tools.rb     # Summary, queries, top domains/clients
-        ├── blocking_tools.rb  # Enable/disable blocking
-        ├── domain_tools.rb    # Allow/deny list management
-        └── network_tools.rb   # Devices, DHCP, subscription lists
+```bash
+bundle exec rake test
 ```
 
----
+The tests mock the Pi-hole API with WebMock, so they don't need a real Pi-hole. GitHub Actions runs them on every push and pull request.
 
-## Extending
+Project layout:
 
-To add a new tool, create a class in one of the `lib/tools/` files:
-
-```ruby
-class MyNewTool < MCP::Tool
-  tool_name "my_new_tool"
-  description "Does something useful."
-
-  input_schema(
-    properties: {
-      param: { type: "string", description: "A parameter" }
-    },
-    required: ["param"]
-  )
-
-  def self.call(param:, server_context:)
-    client = server_context[:pihole]
-    # ... call client methods ...
-    MCP::Tool::Response.new([{ type: "text", text: "Result: #{param}" }])
-  rescue PiholeClient::ApiError => e
-    MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], is_error: true)
-  end
-end
 ```
-
-Then add it to the `ALL_TOOLS` array in `server.rb`.
-
----
+server.rb                    Entry point: loads config, registers tools, starts stdio transport
+lib/pihole_client.rb         Pi-hole v6 REST API client (auth, retries, errors)
+lib/tools/                   One MCP tool class per tool, grouped by area
+test/                        Minitest tests with a mocked Pi-hole API
+```
 
 ## License
 
-MIT
+[MIT](LICENSE)
