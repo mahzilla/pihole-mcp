@@ -32,6 +32,10 @@ class PiholeClient
     data = request(:post, '/api/auth', body: body, auth: false)
     @sid = data.dig('session', 'sid')
     data
+  rescue ApiError => e
+    raise unless e.code == 401
+
+    raise ApiError.new("Pi-hole login failed: #{e.message}. Check PIHOLE_PASSWORD.", code: 401, key: e.key)
   end
 
   # Returns true if a session was open and has been closed.
@@ -207,7 +211,7 @@ class PiholeClient
 
     unless response.is_a?(Net::HTTPSuccess)
       err     = data['error'] || {}
-      message = err['message'] || "HTTP #{response.code}"
+      message = err['message'] || data.dig('session', 'message') || "HTTP #{response.code}"
       raise ApiError.new(message, code: response.code.to_i, key: err['key'], hint: err['hint'])
     end
 

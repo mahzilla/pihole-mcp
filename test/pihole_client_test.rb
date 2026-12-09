@@ -34,6 +34,16 @@ class PiholeClientTest < PiholeTest
     assert_equal 'bad_request', error.key
   end
 
+  def test_explains_a_rejected_password
+    # This is the body Pi-hole v6 sends for a wrong password.
+    rejected = { session: { valid: false, sid: nil, message: 'password incorrect' } }
+    stub_request(:post, "#{PIHOLE_TEST_URL}/api/auth").to_return(json_response(rejected, status: 401))
+
+    error = assert_raises(PiholeClient::ApiError) { PIHOLE_CLIENT.summary }
+
+    assert_equal 'Pi-hole login failed: password incorrect. Check PIHOLE_PASSWORD.', error.message
+  end
+
   def test_accepts_responses_with_duplicate_keys
     # Real Pi-hole search output repeats "type" inside one result.
     body = '{"search":{"domains":[],"gravity":[{"domain":"ads.example.com","type":"block","type":"gravity"}]}}'
