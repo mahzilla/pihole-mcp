@@ -5,7 +5,8 @@ require "mcp"
 # List network clients / devices
 class GetNetworkDevicesTool < MCP::Tool
   tool_name "get_network_devices"
-  description "Get all network devices (clients) Pi-hole has seen on the network, including hostnames, MAC addresses, and IP addresses."
+  description "Get all network devices (clients) Pi-hole has seen on the network, " \
+              "including hostnames, MAC addresses, and IP addresses."
 
   annotations(
     title: "Get Network Devices",
@@ -18,9 +19,7 @@ class GetNetworkDevicesTool < MCP::Tool
     data    = PIHOLE_CLIENT.network_devices
     devices = data["devices"] || []
 
-    if devices.empty?
-      return MCP::Tool::Response.new([{ type: "text", text: "No network devices found." }])
-    end
+    return MCP::Tool::Response.new([{ type: "text", text: "No network devices found." }]) if devices.empty?
 
     rows = devices.map do |d|
       ip_entries = Array(d["ips"])
@@ -54,7 +53,8 @@ class GetDhcpLeasesTool < MCP::Tool
     leases = data["leases"] || []
 
     if leases.empty?
-      return MCP::Tool::Response.new([{ type: "text", text: "No DHCP leases found (DHCP may not be managed by Pi-hole)." }])
+      return MCP::Tool::Response.new([{ type: "text",
+                                        text: "No DHCP leases found (DHCP may not be managed by Pi-hole)." }])
     end
 
     rows = leases.map do |l|
@@ -94,9 +94,7 @@ class GetListsTool < MCP::Tool
     data   = PIHOLE_CLIENT.lists(type: type)
     lists  = data["lists"] || []
 
-    if lists.empty?
-      return MCP::Tool::Response.new([{ type: "text", text: "No subscription lists found." }])
-    end
+    return MCP::Tool::Response.new([{ type: "text", text: "No subscription lists found." }]) if lists.empty?
 
     rows = lists.map do |l|
       flag    = l["enabled"] ? "✅" : "⏸️ "

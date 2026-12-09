@@ -4,11 +4,12 @@ require "test_helper"
 
 class ToolsTest < PiholeTest
   def test_get_summary_formats_the_stats
-    stub_api("/api/stats/summary", {
+    summary = {
       queries: { total: 1200, blocked: 300, percent_blocked: 25.0, unique_domains: 80 },
       clients: { active: 7 },
       gravity: { domains_being_blocked: 150_000 }
-    })
+    }
+    stub_api("/api/stats/summary", summary)
 
     text = text_of(GetSummaryTool.call)
 
@@ -19,12 +20,11 @@ class ToolsTest < PiholeTest
   end
 
   def test_get_queries_caps_the_limit_and_flags_blocked_queries
-    stub_api("/api/queries", {
-      queries: [
-        { domain: "ads.example.com", status: "GRAVITY", client: { ip: "10.0.0.5", name: "laptop" } },
-        { domain: "example.org", status: "FORWARDED", client: { ip: "10.0.0.6", name: nil } }
-      ]
-    }, query: { length: "100" })
+    queries = [
+      { domain: "ads.example.com", status: "GRAVITY", client: { ip: "10.0.0.5", name: "laptop" } },
+      { domain: "example.org", status: "FORWARDED", client: { ip: "10.0.0.6", name: nil } }
+    ]
+    stub_api("/api/queries", { queries: queries }, query: { length: "100" })
 
     text = text_of(GetQueriesTool.call(limit: 500))
 
@@ -75,7 +75,7 @@ class ToolsTest < PiholeTest
 
     response = GetSummaryTool.call
 
-    assert response.error?
+    assert_predicate response, :error?
     assert_match(/Error: API seats exceeded/, text_of(response))
   end
 
@@ -84,7 +84,7 @@ class ToolsTest < PiholeTest
 
     response = GetVersionTool.call
 
-    assert response.error?
+    assert_predicate response, :error?
     assert_match(/Could not reach Pi-hole/, text_of(response))
   end
 end

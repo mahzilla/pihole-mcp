@@ -1,0 +1,47 @@
+plugins:
+  - rubocop-minitest
+  - rubocop-rake
+
+AllCops:
+  TargetRubyVersion: 3.2
+  NewCops: enable
+  SuggestExtensions: false
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
+
+# Tools are grouped into files by area (stats, network, and so on).
+Style/OneClassPerFile:
+  Enabled: false
+
+Style/Documentation:
+  Enabled: false
+
+# Tool methods format API responses, and every `|| "N/A"` fallback for a
+# missing field counts as a branch. These limits fit that style while still
+# catching anything that grows much further.
+Metrics/MethodLength:
+  Max: 30
+
+Metrics/AbcSize:
+  Max: 45
+
+Metrics/CyclomaticComplexity:
+  Max: 16
+
+Metrics/PerceivedComplexity:
+  Max: 16
+
+Metrics/ClassLength:
+  Max: 150
+
+Minitest/MultipleAssertions:
+  Max: 5
+
+# logout returns whether a session was closed, but it's an action, not a query.
+Naming/PredicateMethod:
+  AllowedMethods:
+    - logout

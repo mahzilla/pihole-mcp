@@ -37,6 +37,7 @@ class PiholeClient
   # Returns true if a session was open and has been closed.
   def logout
     return false unless @sid
+
     request(:delete, "/api/auth")
     @sid = nil
     true
@@ -152,6 +153,7 @@ class PiholeClient
 
   def ensure_authenticated!
     return if @sid || @password.nil?
+
     login
   end
 
@@ -178,8 +180,8 @@ class PiholeClient
     http.read_timeout = 30
 
     req_class = {
-      get:    Net::HTTP::Get,
-      post:   Net::HTTP::Post,
+      get: Net::HTTP::Get,
+      post: Net::HTTP::Post,
       delete: Net::HTTP::Delete
     }.fetch(method)
 
@@ -192,7 +194,7 @@ class PiholeClient
     response = http.request(req)
     parse_response(response)
   rescue SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError => e
-    raise ApiError.new("Could not reach Pi-hole at #{@base_url}: #{e.message}")
+    raise ApiError, "Could not reach Pi-hole at #{@base_url}: #{e.message}"
   end
 
   def parse_response(response)

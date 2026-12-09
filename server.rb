@@ -28,7 +28,7 @@ require_relative "lib/tools/search_network_tools"
 # ── Configuration ─────────────────────────────────────────────────────────────
 
 PIHOLE_URL      = ENV.fetch("PIHOLE_URL", "http://pi.hole")
-PIHOLE_PASSWORD = ENV["PIHOLE_PASSWORD"].to_s.empty? ? nil : ENV["PIHOLE_PASSWORD"]
+PIHOLE_PASSWORD = ENV.fetch("PIHOLE_PASSWORD", "").then { |value| value.empty? ? nil : value }
 
 # ── Shared Pi-hole client, used by every tool ─────────────────────────────────
 
@@ -36,13 +36,13 @@ PIHOLE_CLIENT = PiholeClient.new(base_url: PIHOLE_URL, password: PIHOLE_PASSWORD
 
 begin
   PIHOLE_CLIENT.login
-  $stderr.puts "[pihole-mcp] Authenticated to #{PIHOLE_URL}"
+  warn "[pihole-mcp] Authenticated to #{PIHOLE_URL}"
 rescue PiholeClient::ApiError => e
-  $stderr.puts "[pihole-mcp] Warning: Could not log in: #{e.message}"
-  $stderr.puts "[pihole-mcp] Continuing; tools will report errors until Pi-hole accepts requests."
-rescue => e
-  $stderr.puts "[pihole-mcp] Warning: Could not connect to Pi-hole: #{e.message}"
-  $stderr.puts "[pihole-mcp] Continuing; tools will report errors until Pi-hole is reachable."
+  warn "[pihole-mcp] Warning: Could not log in: #{e.message}"
+  warn "[pihole-mcp] Continuing; tools will report errors until Pi-hole accepts requests."
+rescue StandardError => e
+  warn "[pihole-mcp] Warning: Could not connect to Pi-hole: #{e.message}"
+  warn "[pihole-mcp] Continuing; tools will report errors until Pi-hole is reachable."
 end
 
 # ── Tools ─────────────────────────────────────────────────────────────────────
@@ -79,15 +79,15 @@ ALL_TOOLS = [
   GetVersionTool,
   GetSystemInfoTool,
   GetSensorsTool,
-  GetDiagnosisMessagesTool,
+  GetDiagnosisMessagesTool
 ].freeze
 
 # ── Server ────────────────────────────────────────────────────────────────────
 
 server = MCP::Server.new(
-  name:    "pihole-mcp",
+  name: "pihole-mcp",
   version: "1.1.0",
-  tools:   ALL_TOOLS
+  tools: ALL_TOOLS
 )
 
 transport = MCP::Server::Transports::StdioTransport.new(server)
@@ -95,10 +95,10 @@ transport = MCP::Server::Transports::StdioTransport.new(server)
 # Release the Pi-hole API session on exit so seats aren't exhausted.
 # Runs on stdin EOF, SIGINT, and SIGTERM.
 at_exit do
-  $stderr.puts "[pihole-mcp] Logged out of #{PIHOLE_URL}" if PIHOLE_CLIENT.logout
-rescue => e
-  $stderr.puts "[pihole-mcp] Warning: Logout failed: #{e.message}"
+  warn "[pihole-mcp] Logged out of #{PIHOLE_URL}" if PIHOLE_CLIENT.logout
+rescue StandardError => e
+  warn "[pihole-mcp] Warning: Logout failed: #{e.message}"
 end
 
-$stderr.puts "[pihole-mcp] Server ready (#{ALL_TOOLS.size} tools). Listening on stdio..."
+warn "[pihole-mcp] Server ready (#{ALL_TOOLS.size} tools). Listening on stdio..."
 transport.open

@@ -15,14 +15,14 @@ class GetBlockingStatusTool < MCP::Tool
   )
 
   def self.call
-    data   = PIHOLE_CLIENT.blocking_status
+    data = PIHOLE_CLIENT.blocking_status
 
     blocking = data["blocking"]
     timer    = data["timer"]
 
     status = blocking ? "✅ ENABLED" : "🔴 DISABLED"
     text   = "DNS Blocking: #{status}"
-    text  += "\nTemporary override expires in: #{timer}s" if timer && timer > 0
+    text  += "\nTemporary override expires in: #{timer}s" if timer&.positive?
 
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e

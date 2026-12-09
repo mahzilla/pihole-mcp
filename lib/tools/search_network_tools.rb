@@ -36,13 +36,14 @@ class SearchDomainTool < MCP::Tool
     rows = results.map do |r|
       kind    = r["kind"] || (r.key?("address") ? "gravity" : "unknown")
       match   = r["domain"] || domain
-      enabled = r["enabled"] != false ? "✅" : "⏸️ "
+      enabled = r["enabled"] == false ? "⏸️ " : "✅"
       source  = r["address"] ? "  (#{r["address"]})" : ""
       comment = r["comment"].to_s.empty? ? "" : "  # #{r["comment"]}"
       "#{enabled} [#{r["type"] || "unknown"}/#{kind}] #{match}#{source}#{comment}"
     end
 
-    text = "🔍 Search results for '#{domain}' (#{results.size} match#{"es" if results.size != 1})\n#{"─" * 60}\n#{rows.join("\n")}"
+    matches = "#{results.size} match#{"es" if results.size != 1}"
+    text = "🔍 Search results for '#{domain}' (#{matches})\n#{"─" * 60}\n#{rows.join("\n")}"
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
     MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
@@ -59,9 +60,7 @@ class GetGatewayTool < MCP::Tool
   def self.call
     routes = PIHOLE_CLIENT.gateway["gateway"] || []
 
-    if routes.empty?
-      return MCP::Tool::Response.new([{ type: "text", text: "No gateway information available." }])
-    end
+    return MCP::Tool::Response.new([{ type: "text", text: "No gateway information available." }]) if routes.empty?
 
     rows = routes.map do |r|
       local = Array(r["local"]).join(", ")
@@ -85,9 +84,7 @@ class GetInterfacesTool < MCP::Tool
     data       = PIHOLE_CLIENT.interfaces
     interfaces = data["interfaces"] || []
 
-    if interfaces.empty?
-      return MCP::Tool::Response.new([{ type: "text", text: "No interface information available." }])
-    end
+    return MCP::Tool::Response.new([{ type: "text", text: "No interface information available." }]) if interfaces.empty?
 
     rows = interfaces.map do |iface|
       name      = iface["name"] || "unknown"
@@ -121,9 +118,7 @@ class GetClientSuggestionsTool < MCP::Tool
   def self.call
     clients = PIHOLE_CLIENT.client_suggestions["clients"] || []
 
-    if clients.empty?
-      return MCP::Tool::Response.new([{ type: "text", text: "No client suggestions available." }])
-    end
+    return MCP::Tool::Response.new([{ type: "text", text: "No client suggestions available." }]) if clients.empty?
 
     rows = clients.map do |c|
       ip   = Array(c["addresses"]&.split(",")).first || "unknown"

@@ -29,12 +29,12 @@ class GetUpstreamsTool < MCP::Tool
     rows = upstreams.map do |u|
       name  = u["name"] || u["ip"] || "unknown"
       ip    = u["ip"] || ""
-      label = (name == ip || name.empty?) ? ip : "#{name} (#{ip})"
+      label = name == ip || name.empty? ? ip : "#{name} (#{ip})"
       pct   = u["percentage"] ? " — #{u["percentage"].round(1)}%" : ""
       cnt   = u["count"] ? " #{u["count"]} queries" : ""
       "  #{label.ljust(45)}#{cnt}#{pct}"
     end
-    MCP::Tool::Response.new([{ type: "text", text: "🌐 Upstream DNS Servers\n#{"─"*60}\n#{rows.join("\n")}" }])
+    MCP::Tool::Response.new([{ type: "text", text: "🌐 Upstream DNS Servers\n#{"─" * 60}\n#{rows.join("\n")}" }])
   rescue PiholeClient::ApiError => e
     MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
@@ -51,7 +51,7 @@ class GetQueryTypesTool < MCP::Tool
     return MCP::Tool::Response.new([{ type: "text", text: "No query type data available." }]) if types.empty?
 
     rows = types.map { |type, count| "  #{type.ljust(12)} #{count}" }
-    MCP::Tool::Response.new([{ type: "text", text: "📊 Query Types\n#{"─"*30}\n#{rows.join("\n")}" }])
+    MCP::Tool::Response.new([{ type: "text", text: "📊 Query Types\n#{"─" * 30}\n#{rows.join("\n")}" }])
   rescue PiholeClient::ApiError => e
     MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
@@ -69,7 +69,7 @@ class GetHistoryTool < MCP::Tool
 
     total_queries = history.sum { |p| p["total"]   || 0 }
     total_blocked = history.sum { |p| p["blocked"] || 0 }
-    pct           = total_queries > 0 ? (total_blocked.to_f / total_queries * 100).round(1) : 0
+    pct           = total_queries.positive? ? (total_blocked.to_f / total_queries * 100).round(1) : 0
 
     recent = history.last(12)
     rows = recent.map do |point|
@@ -80,7 +80,8 @@ class GetHistoryTool < MCP::Tool
       "  #{time}  total: #{total.to_s.rjust(5)}  blocked: #{blocked.to_s.rjust(4)}  #{bar}"
     end
 
-    text = "📈 Activity History (24h)\n#{"─"*60}\n  Total: #{total_queries} queries, #{total_blocked} blocked (#{pct}%)\n\n#{rows.join("\n")}"
+    totals = "Total: #{total_queries} queries, #{total_blocked} blocked (#{pct}%)"
+    text = "📈 Activity History (24h)\n#{"─" * 60}\n  #{totals}\n\n#{rows.join("\n")}"
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
     MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
@@ -97,27 +98,27 @@ class GetSystemInfoTool < MCP::Tool
     system = data["system"] || data
     cpu    = system["cpu"]    || {}
     mem    = system["memory"] || {}
-    ram    = mem["ram"]  || {}
+    ram    = mem["ram"] || {}
     uptime = system["uptime"]
 
     uptime_str = if uptime
-      "#{uptime / 86400}d #{(uptime % 86400) / 3600}h #{(uptime % 3600) / 60}m"
-    else
-      "N/A"
-    end
+                   "#{uptime / 86_400}d #{(uptime % 86_400) / 3600}h #{(uptime % 3600) / 60}m"
+                 else
+                   "N/A"
+                 end
 
     load1 = cpu.dig("load", "percent", 0)
     load_str = load1 ? "#{load1.round(1)}% (1m avg)" : "N/A"
 
     mem_str = if ram["used"] && ram["total"]
-      "#{ram["used"]} / #{ram["total"]} KB (#{ram["%used"]&.round(1)}%)"
-    else
-      "N/A"
-    end
+                "#{ram["used"]} / #{ram["total"]} KB (#{ram["%used"]&.round(1)}%)"
+              else
+                "N/A"
+              end
 
     text = <<~TEXT
       🖥️  System Information
-      #{"─"*40}
+      #{"─" * 40}
       Uptime:   #{uptime_str}
       CPU load: #{load_str}
       Memory:   #{mem_str}
@@ -137,12 +138,13 @@ class GetVersionTool < MCP::Tool
     components = PIHOLE_CLIENT.version["version"] || {}
     rows = components.filter_map do |component, info|
       next unless info.is_a?(Hash)
+
       local  = info.dig("local", "version")
       remote = info.dig("remote", "version")
       update = remote && local != remote ? " ⬆️  (#{remote} available)" : ""
       "  #{component.ljust(12)} #{local || "N/A"}#{update}"
     end
-    MCP::Tool::Response.new([{ type: "text", text: "🔖 Pi-hole Versions\n#{"─"*40}\n#{rows.join("\n")}" }])
+    MCP::Tool::Response.new([{ type: "text", text: "🔖 Pi-hole Versions\n#{"─" * 40}\n#{rows.join("\n")}" }])
   rescue PiholeClient::ApiError => e
     MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
@@ -156,15 +158,17 @@ class GetSensorsTool < MCP::Tool
   def self.call
     sensors = PIHOLE_CLIENT.sensors.dig("sensors", "list") || []
     if sensors.empty?
-      return MCP::Tool::Response.new([{ type: "text", text: "No sensor data available (may not be supported on this hardware)." }])
+      return MCP::Tool::Response.new([{ type: "text",
+                                        text: "No sensor data available (may not be supported on this hardware)." }])
     end
+
     rows = sensors.flat_map do |sensor|
       Array(sensor["temps"]).map do |t|
         label = [sensor["name"], t["sensor"] || t["name"]].compact.join(" / ")
         "  #{label.ljust(30)} #{t["value"]}°C"
       end
     end
-    MCP::Tool::Response.new([{ type: "text", text: "🌡️  Sensors\n#{"─"*40}\n#{rows.join("\n")}" }])
+    MCP::Tool::Response.new([{ type: "text", text: "🌡️  Sensors\n#{"─" * 40}\n#{rows.join("\n")}" }])
   rescue PiholeClient::ApiError => e
     MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
@@ -178,7 +182,10 @@ class GetDiagnosisMessagesTool < MCP::Tool
   def self.call
     data     = PIHOLE_CLIENT.diagnosis_messages
     messages = data["messages"] || []
-    return MCP::Tool::Response.new([{ type: "text", text: "✅ No diagnosis messages — Pi-hole looks healthy!" }]) if messages.empty?
+    if messages.empty?
+      return MCP::Tool::Response.new([{ type: "text",
+                                        text: "✅ No diagnosis messages — Pi-hole looks healthy!" }])
+    end
 
     rows = messages.map do |m|
       icon = case (m["level"] || "info").downcase
@@ -189,9 +196,9 @@ class GetDiagnosisMessagesTool < MCP::Tool
       hint = m["hint"] ? "\n     #{m["hint"]}" : ""
       "#{icon} [#{(m["level"] || "INFO").upcase}] #{m["message"]}#{hint}"
     end
-    MCP::Tool::Response.new([{ type: "text", text: "🩺 Diagnosis Messages (#{messages.size})\n#{"─"*60}\n#{rows.join("\n\n")}" }])
+    MCP::Tool::Response.new([{ type: "text",
+                               text: "🩺 Diagnosis Messages (#{messages.size})\n#{"─" * 60}\n#{rows.join("\n\n")}" }])
   rescue PiholeClient::ApiError => e
     MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)
   end
 end
-

@@ -18,7 +18,7 @@ class GetSummaryTool < MCP::Tool
   )
 
   def self.call
-    data   = PIHOLE_CLIENT.summary
+    data = PIHOLE_CLIENT.summary
 
     stats   = data["queries"] || {}
     clients = data["clients"] || {}
@@ -70,13 +70,11 @@ class GetQueriesTool < MCP::Tool
   )
 
   def self.call(limit: 20)
-    limit  = [[limit.to_i, 1].max, 100].min
+    limit  = limit.to_i.clamp(1, 100)
     data   = PIHOLE_CLIENT.queries(limit: limit)
 
     queries = data["queries"] || []
-    if queries.empty?
-      return MCP::Tool::Response.new([{ type: "text", text: "No recent queries found." }])
-    end
+    return MCP::Tool::Response.new([{ type: "text", text: "No recent queries found." }]) if queries.empty?
 
     rows = queries.map do |q|
       status = q["status"] || "unknown"
@@ -115,7 +113,7 @@ class GetTopDomainsTool < MCP::Tool
   )
 
   def self.call(limit: 10)
-    limit          = [[limit.to_i, 1].max, 50].min
+    limit          = limit.to_i.clamp(1, 50)
     permitted_data = PIHOLE_CLIENT.top_domains(limit: limit)
     blocked_data   = PIHOLE_CLIENT.top_blocked_domains(limit: limit)
 
@@ -123,9 +121,21 @@ class GetTopDomainsTool < MCP::Tool
     blocked   = blocked_data["domains"]   || blocked_data["top_domains"]   || []
 
     text  = "🏆 Top #{limit} Queried Domains\n#{"─" * 40}\n"
-    text += permitted.empty? ? "  (none)" : permitted.map.with_index(1) { |d, i| "#{i.to_s.rjust(2)}. #{d["domain"]&.ljust(45)} #{d["count"]} queries" }.join("\n")
+    text += if permitted.empty?
+              "  (none)"
+            else
+              permitted.map.with_index(1) do |d, i|
+                "#{i.to_s.rjust(2)}. #{d["domain"]&.ljust(45)} #{d["count"]} queries"
+              end.join("\n")
+            end
     text += "\n\n🚫 Top #{limit} Blocked Domains\n#{"─" * 40}\n"
-    text += blocked.empty? ? "  (none)" : blocked.map.with_index(1) { |d, i| "#{i.to_s.rjust(2)}. #{d["domain"]&.ljust(45)} #{d["count"]} blocks" }.join("\n")
+    text += if blocked.empty?
+              "  (none)"
+            else
+              blocked.map.with_index(1) do |d, i|
+                "#{i.to_s.rjust(2)}. #{d["domain"]&.ljust(45)} #{d["count"]} blocks"
+              end.join("\n")
+            end
 
     MCP::Tool::Response.new([{ type: "text", text: text }])
   rescue PiholeClient::ApiError => e
@@ -156,13 +166,11 @@ class GetTopClientsTool < MCP::Tool
   )
 
   def self.call(limit: 10)
-    limit  = [[limit.to_i, 1].max, 50].min
+    limit  = limit.to_i.clamp(1, 50)
     data   = PIHOLE_CLIENT.top_clients(limit: limit)
 
     clients = data["top_sources"] || data["clients"] || []
-    if clients.empty?
-      return MCP::Tool::Response.new([{ type: "text", text: "No client data available." }])
-    end
+    return MCP::Tool::Response.new([{ type: "text", text: "No client data available." }]) if clients.empty?
 
     rows = clients.map.with_index(1) do |c, i|
       name = c["name"] || c["ip"] || "unknown"

@@ -6,7 +6,7 @@ require "json"
 require "mcp"
 
 require_relative "../lib/pihole_client"
-Dir[File.join(__dir__, "../lib/tools/*.rb")].sort.each { |f| require f }
+Dir[File.join(__dir__, "../lib/tools/*.rb")].each { |f| require f }
 
 PIHOLE_TEST_URL = "http://pihole.test"
 PIHOLE_CLIENT   = PiholeClient.new(base_url: PIHOLE_TEST_URL, password: "test-password")

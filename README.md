@@ -173,10 +173,12 @@ The server connects to a single Pi-hole. If you run more than one, add a separat
 ## Development
 
 ```bash
-bundle exec rake test
+bundle exec rake        # lint, then tests
+bundle exec rake test   # tests only
+bundle exec rake lint   # RuboCop only
 ```
 
-The tests mock the Pi-hole API with WebMock, so they don't need a real Pi-hole. GitHub Actions runs them on every push and pull request.
+The tests mock the Pi-hole API with WebMock, so they don't need a real Pi-hole. GitHub Actions runs RuboCop and the tests on every push and pull request.
 
 Project layout:
 
