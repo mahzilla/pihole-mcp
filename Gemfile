@@ -13,5 +13,5 @@ group :development, :test do
   gem "rubocop", "~> 1.70", require: false
   gem "rubocop-minitest", require: false
   gem "rubocop-rake", require: false
-  gem "webmock", "~> 3.24"
+  gem "webmock", "~> 4.3"
 end
