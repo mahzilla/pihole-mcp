@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "test_helper"
+require 'test_helper'
 
 class ToolsTest < PiholeTest
   def test_get_summary_formats_the_stats
@@ -9,7 +9,7 @@ class ToolsTest < PiholeTest
       clients: { active: 7 },
       gravity: { domains_being_blocked: 150_000 }
     }
-    stub_api("/api/stats/summary", summary)
+    stub_api('/api/stats/summary', summary)
 
     text = text_of(GetSummaryTool.call)
 
@@ -21,10 +21,10 @@ class ToolsTest < PiholeTest
 
   def test_get_queries_caps_the_limit_and_flags_blocked_queries
     queries = [
-      { domain: "ads.example.com", status: "GRAVITY", client: { ip: "10.0.0.5", name: "laptop" } },
-      { domain: "example.org", status: "FORWARDED", client: { ip: "10.0.0.6", name: nil } }
+      { domain: 'ads.example.com', status: 'GRAVITY', client: { ip: '10.0.0.5', name: 'laptop' } },
+      { domain: 'example.org', status: 'FORWARDED', client: { ip: '10.0.0.6', name: nil } }
     ]
-    stub_api("/api/queries", { queries: queries }, query: { length: "100" })
+    stub_api('/api/queries', { queries: queries }, query: { length: '100' })
 
     text = text_of(GetQueriesTool.call(limit: 500))
 
@@ -33,10 +33,10 @@ class ToolsTest < PiholeTest
   end
 
   def test_get_top_domains_requests_permitted_and_blocked_separately
-    stub_api("/api/stats/top_domains", { domains: [{ domain: "example.org", count: 50 }] },
-             query: { count: "5" })
-    stub_api("/api/stats/top_domains", { domains: [{ domain: "ads.example.com", count: 9 }] },
-             query: { count: "5", blocked: "true" })
+    stub_api('/api/stats/top_domains', { domains: [{ domain: 'example.org', count: 50 }] },
+             query: { count: '5' })
+    stub_api('/api/stats/top_domains', { domains: [{ domain: 'ads.example.com', count: 9 }] },
+             query: { count: '5', blocked: 'true' })
 
     text = text_of(GetTopDomainsTool.call(limit: 5))
 
@@ -45,7 +45,7 @@ class ToolsTest < PiholeTest
   end
 
   def test_get_blocking_status_shows_a_temporary_override
-    stub_api("/api/dns/blocking", { blocking: false, timer: 120 })
+    stub_api('/api/dns/blocking', { blocking: false, timer: 120 })
 
     text = text_of(GetBlockingStatusTool.call)
 
@@ -54,23 +54,23 @@ class ToolsTest < PiholeTest
   end
 
   def test_get_recent_blocked_shows_the_domain_name
-    stub_api("/api/stats/recent_blocked", { blocked: ["ads.example.com"], took: 0.001 })
+    stub_api('/api/stats/recent_blocked', { blocked: ['ads.example.com'], took: 0.001 })
 
     text = text_of(GetRecentBlockedTool.call)
 
-    assert_equal "🚫 Most recently blocked: ads.example.com", text
+    assert_equal '🚫 Most recently blocked: ads.example.com', text
   end
 
   def test_search_domain_reports_no_matches
-    stub_api("/api/search/nothing.example.com", { search: { domains: [], gravity: [] } })
+    stub_api('/api/search/nothing.example.com', { search: { domains: [], gravity: [] } })
 
-    text = text_of(SearchDomainTool.call(domain: "nothing.example.com"))
+    text = text_of(SearchDomainTool.call(domain: 'nothing.example.com'))
 
     assert_match(/was not found on any Pi-hole list/, text)
   end
 
   def test_tools_return_an_error_response_instead_of_raising
-    stub_api("/api/stats/summary", { error: { key: "api_seats_exceeded", message: "API seats exceeded" } },
+    stub_api('/api/stats/summary', { error: { key: 'api_seats_exceeded', message: 'API seats exceeded' } },
              status: 429)
 
     response = GetSummaryTool.call
@@ -80,7 +80,7 @@ class ToolsTest < PiholeTest
   end
 
   def test_tools_report_an_unreachable_pihole_as_an_error
-    stub_request(:post, "#{PIHOLE_TEST_URL}/api/auth").to_raise(SocketError.new("getaddrinfo failed"))
+    stub_request(:post, "#{PIHOLE_TEST_URL}/api/auth").to_raise(SocketError.new('getaddrinfo failed'))
 
     response = GetVersionTool.call
 

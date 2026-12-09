@@ -13,22 +13,22 @@
 #   PIHOLE_PASSWORD  Pi-hole web or app password (leave unset if none)
 # ─────────────────────────────────────────────────────────────────────────────
 
-require "dotenv"
-Dotenv.load(File.join(__dir__, ".env"))
+require 'dotenv'
+Dotenv.load(File.join(__dir__, '.env'))
 
-require "mcp"
-require_relative "lib/pihole_client"
-require_relative "lib/tools/stats_tools"
-require_relative "lib/tools/blocking_tools"
-require_relative "lib/tools/domain_tools"
-require_relative "lib/tools/network_tools"
-require_relative "lib/tools/info_tools"
-require_relative "lib/tools/search_network_tools"
+require 'mcp'
+require_relative 'lib/pihole_client'
+require_relative 'lib/tools/stats_tools'
+require_relative 'lib/tools/blocking_tools'
+require_relative 'lib/tools/domain_tools'
+require_relative 'lib/tools/network_tools'
+require_relative 'lib/tools/info_tools'
+require_relative 'lib/tools/search_network_tools'
 
 # ── Configuration ─────────────────────────────────────────────────────────────
 
-PIHOLE_URL      = ENV.fetch("PIHOLE_URL", "http://pi.hole")
-PIHOLE_PASSWORD = ENV.fetch("PIHOLE_PASSWORD", "").then { |value| value.empty? ? nil : value }
+PIHOLE_URL      = ENV.fetch('PIHOLE_URL', 'http://pi.hole')
+PIHOLE_PASSWORD = ENV.fetch('PIHOLE_PASSWORD', '').then { |value| value.empty? ? nil : value }
 
 # ── Shared Pi-hole client, used by every tool ─────────────────────────────────
 
@@ -39,10 +39,10 @@ begin
   warn "[pihole-mcp] Authenticated to #{PIHOLE_URL}"
 rescue PiholeClient::ApiError => e
   warn "[pihole-mcp] Warning: Could not log in: #{e.message}"
-  warn "[pihole-mcp] Continuing; tools will report errors until Pi-hole accepts requests."
+  warn '[pihole-mcp] Continuing; tools will report errors until Pi-hole accepts requests.'
 rescue StandardError => e
   warn "[pihole-mcp] Warning: Could not connect to Pi-hole: #{e.message}"
-  warn "[pihole-mcp] Continuing; tools will report errors until Pi-hole is reachable."
+  warn '[pihole-mcp] Continuing; tools will report errors until Pi-hole is reachable.'
 end
 
 # ── Tools ─────────────────────────────────────────────────────────────────────
@@ -85,8 +85,8 @@ ALL_TOOLS = [
 # ── Server ────────────────────────────────────────────────────────────────────
 
 server = MCP::Server.new(
-  name: "pihole-mcp",
-  version: "1.1.0",
+  name: 'pihole-mcp',
+  version: '1.1.0',
   tools: ALL_TOOLS
 )
 

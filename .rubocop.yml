@@ -8,10 +8,10 @@ AllCops:
   SuggestExtensions: false
 
 Style/StringLiterals:
-  EnforcedStyle: double_quotes
+  EnforcedStyle: single_quotes
 
 Style/StringLiteralsInInterpolation:
-  EnforcedStyle: double_quotes
+  EnforcedStyle: single_quotes
 
 # Tools are grouped into files by area (stats, network, and so on).
 Style/OneClassPerFile:

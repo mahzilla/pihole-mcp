@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require "net/http"
-require "net/https"
-require "json"
-require "uri"
+require 'net/http'
+require 'net/https'
+require 'json'
+require 'uri'
 
 # Lightweight Pi-hole v6 REST API client.
 # Handles session authentication (SID) automatically.
@@ -20,7 +20,7 @@ class PiholeClient
   end
 
   def initialize(base_url:, password: nil)
-    @base_url = base_url.chomp("/")
+    @base_url = base_url.chomp('/')
     @password = password
     @sid      = nil
   end
@@ -29,8 +29,8 @@ class PiholeClient
 
   def login
     body = @password ? { password: @password } : {}
-    data = request(:post, "/api/auth", body: body, auth: false)
-    @sid = data.dig("session", "sid")
+    data = request(:post, '/api/auth', body: body, auth: false)
+    @sid = data.dig('session', 'sid')
     data
   end
 
@@ -38,7 +38,7 @@ class PiholeClient
   def logout
     return false unless @sid
 
-    request(:delete, "/api/auth")
+    request(:delete, '/api/auth')
     @sid = nil
     true
   end
@@ -46,52 +46,52 @@ class PiholeClient
   # ── Stats ─────────────────────────────────────────────────────────────────────
 
   def summary
-    request(:get, "/api/stats/summary")
+    request(:get, '/api/stats/summary')
   end
 
   def queries(limit: 100)
-    request(:get, "/api/queries", params: { length: limit })
+    request(:get, '/api/queries', params: { length: limit })
   end
 
   def top_domains(limit: 10)
-    request(:get, "/api/stats/top_domains", params: { count: limit })
+    request(:get, '/api/stats/top_domains', params: { count: limit })
   end
 
   def top_blocked_domains(limit: 10)
-    request(:get, "/api/stats/top_domains", params: { count: limit, blocked: true })
+    request(:get, '/api/stats/top_domains', params: { count: limit, blocked: true })
   end
 
   def top_clients(limit: 10)
-    request(:get, "/api/stats/top_clients", params: { count: limit })
+    request(:get, '/api/stats/top_clients', params: { count: limit })
   end
 
   def upstreams
-    request(:get, "/api/stats/upstreams")
+    request(:get, '/api/stats/upstreams')
   end
 
   def query_types
-    request(:get, "/api/stats/query_types")
+    request(:get, '/api/stats/query_types')
   end
 
   def recent_blocked
-    request(:get, "/api/stats/recent_blocked")
+    request(:get, '/api/stats/recent_blocked')
   end
 
   def history
-    request(:get, "/api/history")
+    request(:get, '/api/history')
   end
 
   # ── DNS Blocking ──────────────────────────────────────────────────────────────
 
   def blocking_status
-    request(:get, "/api/dns/blocking")
+    request(:get, '/api/dns/blocking')
   end
 
   # ── Domains ───────────────────────────────────────────────────────────────────
 
   def list_domains(type: nil)
     params = type ? { type: type } : {}
-    request(:get, "/api/domains", params: params)
+    request(:get, '/api/domains', params: params)
   end
 
   def search_domain(domain)
@@ -101,52 +101,52 @@ class PiholeClient
   # ── Clients ───────────────────────────────────────────────────────────────────
 
   def client_suggestions
-    request(:get, "/api/clients/_suggestions")
+    request(:get, '/api/clients/_suggestions')
   end
 
   # ── Network ───────────────────────────────────────────────────────────────────
 
   def network_devices
-    request(:get, "/api/network/devices")
+    request(:get, '/api/network/devices')
   end
 
   def gateway
-    request(:get, "/api/network/gateway")
+    request(:get, '/api/network/gateway')
   end
 
   def interfaces
-    request(:get, "/api/network/interfaces")
+    request(:get, '/api/network/interfaces')
   end
 
   # ── DHCP ──────────────────────────────────────────────────────────────────────
 
   def dhcp_leases
-    request(:get, "/api/dhcp/leases")
+    request(:get, '/api/dhcp/leases')
   end
 
   # ── Info ──────────────────────────────────────────────────────────────────────
 
   def system_info
-    request(:get, "/api/info/system")
+    request(:get, '/api/info/system')
   end
 
   def version
-    request(:get, "/api/info/version")
+    request(:get, '/api/info/version')
   end
 
   def sensors
-    request(:get, "/api/info/sensors")
+    request(:get, '/api/info/sensors')
   end
 
   def diagnosis_messages
-    request(:get, "/api/info/messages")
+    request(:get, '/api/info/messages')
   end
 
   # ── Lists ─────────────────────────────────────────────────────────────────
 
   def lists(type: nil)
     params = type ? { type: type } : {}
-    request(:get, "/api/lists", params: params)
+    request(:get, '/api/lists', params: params)
   end
 
   private
@@ -174,7 +174,7 @@ class PiholeClient
     uri.query = URI.encode_www_form(params) unless params.empty?
 
     http = Net::HTTP.new(uri.host, uri.port)
-    http.use_ssl = uri.scheme == "https"
+    http.use_ssl = uri.scheme == 'https'
     http.verify_mode = OpenSSL::SSL::VERIFY_NONE if http.use_ssl?
     http.open_timeout = 10
     http.read_timeout = 30
@@ -186,9 +186,9 @@ class PiholeClient
     }.fetch(method)
 
     req = req_class.new(uri)
-    req["Content-Type"] = "application/json"
-    req["Accept"]       = "application/json"
-    req["sid"]          = @sid if @sid
+    req['Content-Type'] = 'application/json'
+    req['Accept']       = 'application/json'
+    req['sid']          = @sid if @sid
     req.body = JSON.generate(body) if body
 
     response = http.request(req)
@@ -204,9 +204,9 @@ class PiholeClient
     data = body.empty? ? {} : JSON.parse(body, allow_duplicate_key: true)
 
     unless response.is_a?(Net::HTTPSuccess)
-      err     = data["error"] || {}
-      message = err["message"] || "HTTP #{response.code}"
-      raise ApiError.new(message, code: response.code.to_i, key: err["key"], hint: err["hint"])
+      err     = data['error'] || {}
+      message = err['message'] || "HTTP #{response.code}"
+      raise ApiError.new(message, code: response.code.to_i, key: err['key'], hint: err['hint'])
     end
 
     data
