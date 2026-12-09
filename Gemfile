@@ -3,7 +3,7 @@
 source "https://rubygems.org"
 
 gem "dotenv", "~> 3.1"
-gem "json", "~> 2.7"
+gem "json", ">= 2.13", "< 4"
 gem "mcp", "~> 1.13"
 
 group :development, :test do

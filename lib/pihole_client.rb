@@ -199,7 +199,9 @@ class PiholeClient
 
   def parse_response(response)
     body = response.body.to_s.strip
-    data = body.empty? ? {} : JSON.parse(body)
+    # Pi-hole's search endpoint can repeat a key in one object (seen with
+    # "type"). json 3 rejects that by default; keep the last value instead.
+    data = body.empty? ? {} : JSON.parse(body, allow_duplicate_key: true)
 
     unless response.is_a?(Net::HTTPSuccess)
       err     = data["error"] || {}

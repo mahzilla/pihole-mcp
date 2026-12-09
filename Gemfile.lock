@@ -80,7 +80,7 @@ PLATFORMS
 DEPENDENCIES
   bundler-audit
   dotenv (~> 3.1)
-  json (~> 2.7)
+  json (>= 2.13, < 4)
   mcp (~> 1.13)
   minitest (~> 5.25)
   rake (~> 13.0)

@@ -34,6 +34,17 @@ class PiholeClientTest < PiholeTest
     assert_equal "bad_request", error.key
   end
 
+  def test_accepts_responses_with_duplicate_keys
+    # Real Pi-hole search output repeats "type" inside one result.
+    body = '{"search":{"domains":[],"gravity":[{"domain":"ads.example.com","type":"block","type":"gravity"}]}}'
+    stub_request(:get, "#{PIHOLE_TEST_URL}/api/search/ads.example.com")
+      .to_return(status: 200, body: body, headers: { "Content-Type" => "application/json" })
+
+    result = PIHOLE_CLIENT.search_domain("ads.example.com")
+
+    assert_equal "gravity", result.dig("search", "gravity", 0, "type")
+  end
+
   def test_wraps_connection_failures_in_api_error
     stub_request(:get, "#{PIHOLE_TEST_URL}/api/stats/summary").to_raise(Errno::ECONNREFUSED)
 
