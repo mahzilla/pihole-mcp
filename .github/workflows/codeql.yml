@@ -9,9 +9,12 @@ on:
 
 jobs:
   analyze:
+    # Code scanning is free for public repos; private ones need a paid plan.
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     permissions:
       security-events: write
+      actions: read
       contents: read
     steps:
       - uses: actions/checkout@v4
