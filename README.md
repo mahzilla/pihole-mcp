@@ -55,7 +55,7 @@ The server exposes 21 tools.
 
 ## Requirements
 
-- Ruby 3.2 or newer, plus Bundler
+- Ruby 3.3 or newer, plus Bundler
 - Pi-hole v6 (v5 uses a different API and won't work)
 - A machine that can reach your Pi-hole over the network
 
