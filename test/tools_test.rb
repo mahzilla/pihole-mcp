@@ -53,6 +53,14 @@ class ToolsTest < PiholeTest
     assert_match(/expires in: 120s/, text)
   end
 
+  def test_get_recent_blocked_shows_the_domain_name
+    stub_api("/api/stats/recent_blocked", { blocked: ["ads.example.com"], took: 0.001 })
+
+    text = text_of(GetRecentBlockedTool.call)
+
+    assert_equal "🚫 Most recently blocked: ads.example.com", text
+  end
+
   def test_search_domain_reports_no_matches
     stub_api("/api/search/nothing.example.com", { search: { domains: [], gravity: [] } })
 

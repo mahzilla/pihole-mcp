@@ -9,7 +9,7 @@ class GetRecentBlockedTool < MCP::Tool
 
   def self.call
     data   = PIHOLE_CLIENT.recent_blocked
-    domain = data["domain"] || data.values.first
+    domain = Array(data["blocked"] || data["domain"]).first
     MCP::Tool::Response.new([{ type: "text", text: "🚫 Most recently blocked: #{domain || "none"}" }])
   rescue PiholeClient::ApiError => e
     MCP::Tool::Response.new([{ type: "text", text: "Error: #{e.message}" }], error: true)

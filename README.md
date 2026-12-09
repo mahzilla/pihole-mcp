@@ -94,7 +94,7 @@ You should see `Authenticated to ...` and `Server ready (21 tools)`. Press Ctrl+
 
 ## Connect it to Claude
 
-Both examples use `run.sh`, which works with RVM or a plain Ruby install and picks up your `.env`. Replace `/path/to/pihole-mcp` with the real path.
+Both examples use `run.sh`, which finds Ruby from your PATH (or from mise or rbenv) and picks up your `.env`. Replace `/path/to/pihole-mcp` with the real path.
 
 ### Claude Code
 
