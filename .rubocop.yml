@@ -1,5 +1,5 @@
 plugins:
-  - rubocop-minitest
+  - rubocop-rspec
   - rubocop-rake
 
 AllCops:
@@ -38,8 +38,11 @@ Metrics/PerceivedComplexity:
 Metrics/ClassLength:
   Max: 150
 
-Minitest/MultipleAssertions:
-  Max: 5
+RSpec/MultipleExpectations:
+  Max: 2
+
+RSpec/ExampleLength:
+  Max: 10
 
 # logout returns whether a session was closed, but it's an action, not a query.
 Naming/PredicateMethod:
@@ -48,3 +51,9 @@ Naming/PredicateMethod:
 
 Layout/DotPosition:
   EnforcedStyle: trailing
+
+# The tool specs are short, so they share one file with a describe block per
+# tool class instead of one file per class.
+RSpec/DescribeClass:
+  Exclude:
+    - spec/tools_spec.rb

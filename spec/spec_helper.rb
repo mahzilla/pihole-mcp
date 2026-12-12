@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-require 'minitest/autorun'
-require 'webmock/minitest'
+require 'webmock/rspec'
 require 'json'
 require 'mcp'
 
@@ -11,15 +10,8 @@ Dir[File.join(__dir__, '../lib/tools/*.rb')].each { |f| require f }
 PIHOLE_TEST_URL = 'http://pihole.test'
 PIHOLE_CLIENT   = PiholeClient.new(base_url: PIHOLE_TEST_URL, password: 'test-password')
 
-# Shared setup for tests that talk to a mocked Pi-hole API.
-class PiholeTest < Minitest::Test
-  def setup
-    WebMock.disable_net_connect!
-    PIHOLE_CLIENT.instance_variable_set(:@sid, nil)
-    @auth_stub = stub_request(:post, "#{PIHOLE_TEST_URL}/api/auth").
-                 to_return(json_response({ session: { valid: true, sid: 'test-sid' } }))
-  end
-
+# Helpers for faking the Pi-hole API with WebMock.
+module PiholeHelpers
   def json_response(body, status: 200)
     { status: status, body: JSON.generate(body), headers: { 'Content-Type' => 'application/json' } }
   end
@@ -33,5 +25,23 @@ class PiholeTest < Minitest::Test
 
   def text_of(response)
     response.content.map { |c| c[:text] }.join("\n")
+  end
+end
+
+RSpec.configure do |config|
+  config.include PiholeHelpers
+  config.disable_monkey_patching!
+  config.order = :random
+  Kernel.srand config.seed
+
+  config.expect_with(:rspec) { |c| c.syntax = :expect }
+  config.mock_with(:rspec) { |m| m.verify_partial_doubles = true }
+
+  # Every example starts logged out, with a login endpoint that succeeds.
+  config.before do
+    WebMock.disable_net_connect!
+    PIHOLE_CLIENT.instance_variable_set(:@sid, nil)
+    stub_request(:post, "#{PIHOLE_TEST_URL}/api/auth").
+      to_return(json_response({ session: { valid: true, sid: 'test-sid' } }))
   end
 end

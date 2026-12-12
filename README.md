@@ -173,13 +173,13 @@ The server connects to a single Pi-hole. If you run more than one, add a separat
 ## Development
 
 ```bash
-bundle exec rake        # lint, then tests
-bundle exec rake test   # tests only
+bundle exec rake        # lint, then specs
+bundle exec rake spec   # RSpec only
 bundle exec rake lint   # RuboCop only
 bundle exec rake audit  # check gems for known vulnerabilities
 ```
 
-The tests mock the Pi-hole API with WebMock, so they don't need a real Pi-hole. GitHub Actions runs RuboCop, bundler-audit, and the tests on every push and pull request.
+The specs use RSpec and fake the Pi-hole API with WebMock, so they don't need a real Pi-hole. GitHub Actions runs RuboCop, bundler-audit, and the specs on every push and pull request.
 
 Project layout:
 
@@ -187,7 +187,7 @@ Project layout:
 server.rb                    Entry point: loads config, registers tools, starts stdio transport
 lib/pihole_client.rb         Pi-hole v6 REST API client (auth, retries, errors)
 lib/tools/                   One MCP tool class per tool, grouped by area
-test/                        Minitest tests with a mocked Pi-hole API
+spec/                        RSpec specs with a mocked Pi-hole API
 ```
 
 ## Security
