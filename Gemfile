@@ -4,7 +4,7 @@ source 'https://rubygems.org'
 
 gem 'dotenv', '~> 3.1'
 gem 'json', '>= 2.13', '< 4'
-gem 'mcp', '~> 1.13'
+gem 'mcp', '~> 1.14'
 
 group :development, :test do
   gem 'bundler-audit', require: false
