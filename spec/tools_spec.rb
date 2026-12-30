@@ -139,6 +139,16 @@ RSpec.describe 'MCP tools' do
   end
 
   describe GetVersionTool do
+    it 'handles the plain version strings Docker reports' do
+      docker = { local: '2025.01.0', remote: '2025.02.0' }
+      core   = { local: { version: 'v6.1' }, remote: { version: 'v6.1' } }
+      stub_api('/api/info/version', { version: { core: core, docker: docker } })
+
+      text = text_of(described_class.call)
+
+      expect(text).to match(/core\s+v6\.1$/).and match(/docker\s+2025\.01\.0 .*2025\.02\.0 available/)
+    end
+
     it 'reports an unreachable Pi-hole as an error' do
       stub_request(:post, "#{PIHOLE_TEST_URL}/api/auth").to_raise(SocketError.new('getaddrinfo failed'))
 

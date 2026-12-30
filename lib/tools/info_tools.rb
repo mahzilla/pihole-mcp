@@ -139,8 +139,7 @@ class GetVersionTool < MCP::Tool
     rows = components.filter_map do |component, info|
       next unless info.is_a?(Hash)
 
-      local  = info.dig('local', 'version')
-      remote = info.dig('remote', 'version')
+      local, remote = info.values_at('local', 'remote').map { |v| version_of(v) }
       update = remote && local != remote ? " ⬆️  (#{remote} available)" : ''
       "  #{component.ljust(12)} #{local || 'N/A'}#{update}"
     end
@@ -148,6 +147,12 @@ class GetVersionTool < MCP::Tool
   rescue PiholeClient::ApiError => e
     MCP::Tool::Response.new([{ type: 'text', text: "Error: #{e.message}" }], error: true)
   end
+
+  # Docker versions are plain strings; the other components nest them.
+  def self.version_of(value)
+    value.is_a?(Hash) ? value['version'] : value
+  end
+  private_class_method :version_of
 end
 
 class GetSensorsTool < MCP::Tool
