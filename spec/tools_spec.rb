@@ -58,6 +58,19 @@ RSpec.describe 'MCP tools' do
     end
   end
 
+  describe GetUpstreamsTool do
+    it 'shows each share of all queries' do
+      upstreams = [{ ip: 'cache', name: 'cache', count: 150 }, { ip: '10.0.0.1', name: '', count: 40 }]
+      stub_api('/api/stats/upstreams', { upstreams: upstreams, total_queries: 200 })
+
+      text = text_of(described_class.call)
+
+      expect(text).to match(/cache\s+150 queries — 75\.0%/).
+        and match(/10\.0\.0\.1\s+40 queries — 20\.0%/).
+        and include('may not add up to 100%')
+    end
+  end
+
   describe GetBlockingStatusTool do
     { 'enabled' => 'ENABLED', 'disabled' => 'DISABLED', 'failed' => 'FAILED', 'unknown' => 'UNKNOWN' }.
       each do |status, label|

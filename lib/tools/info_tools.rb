@@ -26,15 +26,18 @@ class GetUpstreamsTool < MCP::Tool
     upstreams = data['upstreams'] || []
     return MCP::Tool::Response.new([{ type: 'text', text: 'No upstream data available.' }]) if upstreams.empty?
 
+    total = data['total_queries'].to_i
     rows = upstreams.map do |u|
       name  = u['name'] || u['ip'] || 'unknown'
       ip    = u['ip'] || ''
       label = name == ip || name.empty? ? ip : "#{name} (#{ip})"
-      pct   = u['percentage'] ? " — #{u['percentage'].round(1)}%" : ''
+      pct   = u['count'] && total.positive? ? " — #{(u['count'] * 100.0 / total).round(1)}%" : ''
       cnt   = u['count'] ? " #{u['count']} queries" : ''
       "  #{label.ljust(45)}#{cnt}#{pct}"
     end
-    MCP::Tool::Response.new([{ type: 'text', text: "🌐 Upstream DNS Servers\n#{'─' * 60}\n#{rows.join("\n")}" }])
+    note = 'Percentages are of all queries, so they may not add up to 100%.'
+    text = "🌐 Upstream DNS Servers\n#{'─' * 60}\n#{rows.join("\n")}\n\n#{note}"
+    MCP::Tool::Response.new([{ type: 'text', text: text }])
   rescue PiholeClient::ApiError => e
     MCP::Tool::Response.new([{ type: 'text', text: "Error: #{e.message}" }], error: true)
   end
