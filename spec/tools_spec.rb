@@ -44,6 +44,15 @@ RSpec.describe 'MCP tools' do
     end
   end
 
+  describe GetQueriesTool, 'with an unnamed client' do
+    it 'shows the address' do
+      queries = [{ domain: 'example.org', status: 'CACHE', client: { ip: '10.0.0.6', name: '' } }]
+      stub_api('/api/queries', { queries: queries }, query: { length: '20' })
+
+      expect(text_of(described_class.call)).to end_with('client: 10.0.0.6')
+    end
+  end
+
   describe GetTopDomainsTool do
     it 'requests permitted and blocked domains separately' do
       stub_api('/api/stats/top_domains', { domains: [{ domain: 'example.org', count: 50 }] },
@@ -55,6 +64,18 @@ RSpec.describe 'MCP tools' do
 
       expect(text).to match(/Top 5 Queried Domains\n.*\n 1\. example\.org\s+50 queries/).
         and match(/Top 5 Blocked Domains\n.*\n 1\. ads\.example\.com\s+9 blocks/)
+    end
+  end
+
+  describe GetTopClientsTool do
+    it 'shows only the address for a client with no name' do
+      clients = [{ ip: '10.0.0.5', name: 'laptop', count: 20 }, { ip: '10.0.0.6', name: '', count: 9 }]
+      stub_api('/api/stats/top_clients', { clients: clients }, query: { count: '10' })
+
+      text = text_of(described_class.call)
+
+      expect(text).to match(/1\. laptop \(10\.0\.0\.5\)\s+20 queries/).
+        and match(/2\. 10\.0\.0\.6\s+9 queries/)
     end
   end
 

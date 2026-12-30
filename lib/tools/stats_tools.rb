@@ -79,7 +79,8 @@ class GetQueriesTool < MCP::Tool
     rows = queries.map do |q|
       status = q['status'] || 'unknown'
       flag   = BLOCKED_QUERY_STATUSES.include?(status) ? '🚫' : '✅'
-      source = q['client'].is_a?(Hash) ? (q['client']['name'] || q['client']['ip']) : q['client']
+      client = q['client']
+      source = client.is_a?(Hash) ? [client['name'], client['ip']].find { |v| !v.to_s.empty? } : client
       "#{flag} #{q['domain']&.ljust(50)} #{status.ljust(20)} client: #{source}"
     end
 
@@ -173,9 +174,9 @@ class GetTopClientsTool < MCP::Tool
     return MCP::Tool::Response.new([{ type: 'text', text: 'No client data available.' }]) if clients.empty?
 
     rows = clients.map.with_index(1) do |c, i|
-      name = c['name'] || c['ip'] || 'unknown'
-      ip   = c['ip']   || ''
-      label = name == ip ? name : "#{name} (#{ip})"
+      ip    = c['ip'] || 'unknown'
+      name  = c['name'].to_s
+      label = name.empty? || name == ip ? ip : "#{name} (#{ip})"
       "#{i.to_s.rjust(2)}. #{label.ljust(50)} #{c['count']} queries"
     end
 
