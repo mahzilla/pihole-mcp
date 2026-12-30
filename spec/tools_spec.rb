@@ -101,6 +101,34 @@ RSpec.describe 'MCP tools' do
     end
   end
 
+  describe GetDiagnosisMessagesTool do
+    let(:messages) do
+      [
+        { id: 1, timestamp: 1_767_100_000.5, type: 'RATE_LIMIT',
+          plain: 'Rate-limiting 10.0.0.5 for at least 5 seconds',
+          html: 'Rate-limiting <code>10.0.0.5</code> for at least 5 seconds' },
+        { id: 2, timestamp: 1_767_100_060, type: 'DNSMASQ_CONFIG',
+          plain: 'bad option at line 3', html: 'bad option at line 3' }
+      ]
+    end
+
+    it 'shows the type, time and plain text of each message' do
+      stub_api('/api/info/messages', { messages: messages, took: 0.001 })
+      first, second = messages.map { |m| Time.at(m[:timestamp]).strftime('%Y-%m-%d %H:%M %Z') }
+
+      text = text_of(described_class.call)
+
+      expect(text).to include("⚠️  [RATE_LIMIT] #{first}\n     Rate-limiting 10.0.0.5 for at least 5 seconds").
+        and include("🔴 [DNSMASQ_CONFIG] #{second}\n     bad option at line 3")
+    end
+
+    it 'says so when there are no messages' do
+      stub_api('/api/info/messages', { messages: [], took: 0.001 })
+
+      expect(text_of(described_class.call)).to eq('✅ No diagnosis messages — Pi-hole looks healthy!')
+    end
+  end
+
   describe GetVersionTool do
     it 'reports an unreachable Pi-hole as an error' do
       stub_request(:post, "#{PIHOLE_TEST_URL}/api/auth").to_raise(SocketError.new('getaddrinfo failed'))

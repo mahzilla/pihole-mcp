@@ -175,6 +175,13 @@ class GetSensorsTool < MCP::Tool
 end
 
 class GetDiagnosisMessagesTool < MCP::Tool
+  # Pi-hole reports a category in "type" and no severity, so which icon each
+  # category gets is our own judgment.
+  TYPE_ICONS = {
+    'DNSMASQ_CONFIG' => '🔴',
+    'GRAVITY_RESTORED' => 'ℹ️ '
+  }.freeze
+
   tool_name 'get_diagnosis_messages'
   description 'Get Pi-hole diagnosis messages and warnings — useful for spotting configuration issues or errors.'
   annotations(title: 'Get Diagnosis Messages', read_only_hint: true, destructive_hint: false, idempotent_hint: true)
@@ -188,13 +195,9 @@ class GetDiagnosisMessagesTool < MCP::Tool
     end
 
     rows = messages.map do |m|
-      icon = case (m['level'] || 'info').downcase
-             when 'error'   then '🔴'
-             when 'warning' then '⚠️ '
-             else                'ℹ️ '
-             end
-      hint = m['hint'] ? "\n     #{m['hint']}" : ''
-      "#{icon} [#{(m['level'] || 'INFO').upcase}] #{m['message']}#{hint}"
+      type = m['type'] || 'UNKNOWN'
+      time = m['timestamp'] ? " #{Time.at(m['timestamp']).strftime('%Y-%m-%d %H:%M %Z')}" : ''
+      "#{TYPE_ICONS.fetch(type, '⚠️ ')} [#{type}]#{time}\n     #{m['plain']}"
     end
     MCP::Tool::Response.new([{ type: 'text',
                                text: "🩺 Diagnosis Messages (#{messages.size})\n#{'─' * 60}\n#{rows.join("\n\n")}" }])
