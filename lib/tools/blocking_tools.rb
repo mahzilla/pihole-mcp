@@ -4,6 +4,13 @@ require 'mcp'
 
 # Check Pi-hole blocking status
 class GetBlockingStatusTool < MCP::Tool
+  # Pi-hole v6 reports the status as a string, not a boolean.
+  STATUS_LABELS = {
+    'enabled' => '✅ ENABLED',
+    'disabled' => '🔴 DISABLED',
+    'failed' => '⚠️  FAILED'
+  }.freeze
+
   tool_name 'get_blocking_status'
   description 'Check whether Pi-hole DNS blocking is currently enabled or disabled.'
 
@@ -17,12 +24,10 @@ class GetBlockingStatusTool < MCP::Tool
   def self.call
     data = PIHOLE_CLIENT.blocking_status
 
-    blocking = data['blocking']
-    timer    = data['timer']
-
-    status = blocking ? '✅ ENABLED' : '🔴 DISABLED'
+    timer  = data['timer']
+    status = STATUS_LABELS.fetch(data['blocking'], '❓ UNKNOWN')
     text   = "DNS Blocking: #{status}"
-    text  += "\nTemporary override expires in: #{timer}s" if timer&.positive?
+    text  += "\nTemporary override expires in: #{timer.ceil}s" if timer&.positive?
 
     MCP::Tool::Response.new([{ type: 'text', text: text }])
   rescue PiholeClient::ApiError => e

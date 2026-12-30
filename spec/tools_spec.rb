@@ -59,8 +59,17 @@ RSpec.describe 'MCP tools' do
   end
 
   describe GetBlockingStatusTool do
+    { 'enabled' => 'ENABLED', 'disabled' => 'DISABLED', 'failed' => 'FAILED', 'unknown' => 'UNKNOWN' }.
+      each do |status, label|
+        it "reports #{status} blocking" do
+          stub_api('/api/dns/blocking', { blocking: status, timer: nil })
+
+          expect(text_of(described_class.call)).to end_with(" #{label}")
+        end
+      end
+
     it 'shows a temporary override' do
-      stub_api('/api/dns/blocking', { blocking: false, timer: 120 })
+      stub_api('/api/dns/blocking', { blocking: 'disabled', timer: 119.4531 })
 
       expect(text_of(described_class.call)).to include('DISABLED').and include('expires in: 120s')
     end
