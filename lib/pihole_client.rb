@@ -19,10 +19,24 @@ class PiholeClient
     end
   end
 
-  def initialize(base_url:, password: nil)
-    @base_url = base_url.chomp('/')
-    @password = password
-    @sid      = nil
+  # What to tell the user when a certificate is rejected.
+  module CertificateAdvice
+    # A wrong name is fixed in the URL, so don't suggest weakening the check.
+    def self.for(error)
+      if error.message.match?(/hostname mismatch|does not match the server certificate/)
+        return 'Check that PIHOLE_URL uses a name on the certificate.'
+      end
+
+      "To trust Pi-hole's own certificate, set SSL_CERT_FILE to a copy of its CA certificate. " \
+        'PIHOLE_VERIFY_SSL=false skips the check, which is less safe.'
+    end
+  end
+
+  def initialize(base_url:, password: nil, verify_ssl: true)
+    @base_url   = base_url.chomp('/')
+    @password   = password
+    @verify_ssl = verify_ssl
+    @sid        = nil
   end
 
   # ── Auth ─────────────────────────────────────────────────────────────────────
@@ -181,7 +195,7 @@ class PiholeClient
 
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = uri.scheme == 'https'
-    http.verify_mode = OpenSSL::SSL::VERIFY_NONE if http.use_ssl?
+    http.verify_mode = @verify_ssl ? OpenSSL::SSL::VERIFY_PEER : OpenSSL::SSL::VERIFY_NONE if http.use_ssl?
     http.open_timeout = 10
     http.read_timeout = 30
 
@@ -199,8 +213,22 @@ class PiholeClient
 
     response = http.request(req)
     parse_response(response)
-  rescue SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError => e
-    raise ApiError, "Could not reach Pi-hole at #{@base_url}: #{e.message}"
+  rescue OpenSSL::SSL::SSLError => e
+    raise connection_error(e) unless certificate_error?(e)
+
+    raise ApiError, "Could not verify the certificate for Pi-hole at #{@base_url}: #{e.message}. " \
+                    "#{CertificateAdvice.for(e)}"
+  rescue SocketError, SystemCallError, Timeout::Error => e
+    raise connection_error(e)
+  end
+
+  def connection_error(error)
+    ApiError.new("Could not reach Pi-hole at #{@base_url}: #{error.message}")
+  end
+
+  # An untrusted chain and a wrong hostname are reported with different messages.
+  def certificate_error?(error)
+    error.message.match?(/certificate verify failed|does not match the server certificate/)
   end
 
   def parse_response(response)

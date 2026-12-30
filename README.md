@@ -79,6 +79,7 @@ cp .env.example .env
 |---|---|---|
 | `PIHOLE_URL` | `http://pi.hole` | Base URL of your Pi-hole, like `http://192.168.0.53` |
 | `PIHOLE_PASSWORD` | unset | Your Pi-hole password. Leave it blank if your Pi-hole has none. |
+| `PIHOLE_VERIFY_SSL` | `true` | Checks the certificate of an `https://` URL. Set to `false` to skip the check. For Pi-hole's own certificate, see below for a safer option. |
 
 `.env` is gitignored, so your password won't end up in a commit. Variables set in your shell or in your MCP client's config take priority over `.env`.
 
@@ -91,6 +92,16 @@ To check that everything works, start the server by hand:
 ```
 
 You should see `Authenticated to ...` and `Server ready (21 tools)`. Press Ctrl+C to stop it.
+
+### HTTPS with Pi-hole's own certificate
+
+The certificate Pi-hole generates is signed by its own certificate authority, which your computer doesn't trust yet. Instead of turning verification off, copy `/etc/pihole/tls_ca.crt` from your Pi-hole and point `SSL_CERT_FILE` at it, in `.env` or your MCP client's config:
+
+```bash
+SSL_CERT_FILE=/path/to/tls_ca.crt
+```
+
+The name in `PIHOLE_URL` has to be one on the certificate, such as `pi.hole`.
 
 ## Connect it to Claude
 
@@ -194,6 +205,7 @@ spec/                        RSpec specs with a mocked Pi-hole API
 
 - The server only reads from Pi-hole. It has no tools that change settings, lists, or blocking.
 - Keep your password in `.env` or your MCP client's config, never in code. `.env` is gitignored.
+- HTTPS certificates are verified by default. `PIHOLE_VERIFY_SSL=false` turns that off, which lets someone who can intercept your network traffic impersonate your Pi-hole and capture your password.
 - Dependabot opens weekly pull requests for gem and GitHub Actions updates, bundler-audit checks every build for gems with known vulnerabilities, and CodeQL scans the code.
 
 If you find a security problem, please report it privately through GitHub's "Report a vulnerability" button on the Security tab rather than opening a public issue.

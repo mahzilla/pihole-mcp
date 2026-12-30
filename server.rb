@@ -11,6 +11,8 @@
 # .env file next to this script (copy .env.example to get started):
 #   PIHOLE_URL       Pi-hole base URL (default: http://pi.hole)
 #   PIHOLE_PASSWORD  Pi-hole web or app password (leave unset if none)
+#   PIHOLE_VERIFY_SSL  Set to "false" to skip HTTPS certificate checks
+#                      (default: true)
 # ─────────────────────────────────────────────────────────────────────────────
 
 require 'dotenv'
@@ -27,12 +29,17 @@ require_relative 'lib/tools/search_network_tools'
 
 # ── Configuration ─────────────────────────────────────────────────────────────
 
-PIHOLE_URL      = ENV.fetch('PIHOLE_URL', 'http://pi.hole')
-PIHOLE_PASSWORD = ENV.fetch('PIHOLE_PASSWORD', '').then { |value| value.empty? ? nil : value }
+PIHOLE_URL        = ENV.fetch('PIHOLE_URL', 'http://pi.hole')
+PIHOLE_PASSWORD   = ENV.fetch('PIHOLE_PASSWORD', '').then { |value| value.empty? ? nil : value }
+PIHOLE_VERIFY_SSL = ENV.fetch('PIHOLE_VERIFY_SSL', 'true') != 'false'
 
 # ── Shared Pi-hole client, used by every tool ─────────────────────────────────
 
-PIHOLE_CLIENT = PiholeClient.new(base_url: PIHOLE_URL, password: PIHOLE_PASSWORD)
+PIHOLE_CLIENT = PiholeClient.new(base_url: PIHOLE_URL, password: PIHOLE_PASSWORD, verify_ssl: PIHOLE_VERIFY_SSL)
+
+if !PIHOLE_VERIFY_SSL && PIHOLE_URL.downcase.start_with?('https://')
+  warn "[pihole-mcp] Warning: Certificate verification is off for #{PIHOLE_URL}"
+end
 
 begin
   PIHOLE_CLIENT.login

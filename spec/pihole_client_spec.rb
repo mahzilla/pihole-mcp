@@ -54,6 +54,61 @@ RSpec.describe PiholeClient do
     end
   end
 
+  describe 'certificate verification' do
+    let(:https_url) { 'https://pihole.test' }
+
+    before { stub_request(:get, "#{https_url}/api/stats/summary").to_return(json_response({})) }
+
+    # Returns the Net::HTTP object the client used for one request.
+    def connection_for(client)
+      connection = nil
+      allow(Net::HTTP).to receive(:new).and_wrap_original do |original, *args|
+        connection = original.call(*args)
+      end
+      client.summary
+      connection
+    end
+
+    it 'verifies certificates by default' do
+      connection = connection_for(described_class.new(base_url: https_url))
+
+      expect(connection.verify_mode).to eq(OpenSSL::SSL::VERIFY_PEER)
+    end
+
+    it 'skips verification when turned off' do
+      connection = connection_for(described_class.new(base_url: https_url, verify_ssl: false))
+
+      expect(connection.verify_mode).to eq(OpenSSL::SSL::VERIFY_NONE)
+    end
+
+    it 'explains a certificate that fails verification' do
+      stub_request(:get, "#{https_url}/api/stats/summary").
+        to_raise(OpenSSL::SSL::SSLError.new('certificate verify failed (self-signed certificate)'))
+
+      expect { described_class.new(base_url: https_url).summary }.to raise_error(
+        PiholeClient::ApiError, /Could not verify the certificate.*SSL_CERT_FILE.*PIHOLE_VERIFY_SSL=false/
+      )
+    end
+
+    it 'points to the URL, not the opt-out, when the name is wrong' do
+      stub_request(:get, "#{https_url}/api/stats/summary").
+        to_raise(OpenSSL::SSL::SSLError.new('certificate verify failed (hostname mismatch)'))
+
+      expect { described_class.new(base_url: https_url).summary }.to raise_error(PiholeClient::ApiError) { |error|
+        expect(error.message).to end_with('Check that PIHOLE_URL uses a name on the certificate.')
+      }
+    end
+
+    it 'keeps the connection message for other TLS errors' do
+      stub_request(:get, "#{https_url}/api/stats/summary").
+        to_raise(OpenSSL::SSL::SSLError.new('wrong version number'))
+
+      expect { described_class.new(base_url: https_url).summary }.to raise_error(
+        PiholeClient::ApiError, "Could not reach Pi-hole at #{https_url}: wrong version number"
+      )
+    end
+  end
+
   describe 'response parsing' do
     it 'accepts duplicate keys, keeping the last value' do
       # Real Pi-hole search output repeats "type" inside one result.

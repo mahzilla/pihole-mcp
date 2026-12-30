@@ -53,7 +53,8 @@ Layout/DotPosition:
   EnforcedStyle: trailing
 
 # The tool specs are short, so they share one file with a describe block per
-# tool class instead of one file per class.
+# tool class instead of one file per class. server.rb is a script, not a class.
 RSpec/DescribeClass:
   Exclude:
+    - spec/server_spec.rb
     - spec/tools_spec.rb
