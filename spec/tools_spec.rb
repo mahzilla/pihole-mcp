@@ -92,6 +92,17 @@ RSpec.describe 'MCP tools' do
     end
   end
 
+  describe GetInterfacesTool do
+    it 'shows the state Pi-hole reports, including unknown' do
+      interfaces = [{ name: 'lo', state: 'unknown' }, { name: 'eth0', state: 'up' }, { name: 'wlan0', state: 'down' }]
+      stub_api('/api/network/interfaces', { interfaces: interfaces })
+
+      text = text_of(described_class.call)
+
+      expect(text).to match(/lo\s+\[UNKNOWN\]/).and match(/eth0\s+\[UP\].*\n.*wlan0\s+\[DOWN\]/)
+    end
+  end
+
   describe GetBlockingStatusTool do
     { 'enabled' => 'ENABLED', 'disabled' => 'DISABLED', 'failed' => 'FAILED', 'unknown' => 'UNKNOWN' }.
       each do |status, label|

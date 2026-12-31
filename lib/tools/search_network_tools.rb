@@ -93,9 +93,10 @@ class GetInterfacesTool < MCP::Tool
       ip6       = addresses.select { |a| a['family'] == 'inet6' }.map { |a| a['address'] }.join(', ')
       mac       = iface['address'] || 'N/A'
       speed     = iface['speed'] ? " #{iface['speed']} Mbps" : ''
-      up        = iface['state'] == 'up' ? 'UP' : 'DOWN'
+      # Not always up or down: the loopback interface reports "unknown".
+      state     = (iface['state'] || 'unknown').upcase
 
-      lines = ["  #{name.ljust(12)} [#{up}]#{speed}  MAC: #{mac}"]
+      lines = ["  #{name.ljust(12)} [#{state}]#{speed}  MAC: #{mac}"]
       lines << "    IPv4: #{ip4}" unless ip4.empty?
       lines << "    IPv6: #{ip6}" unless ip6.empty?
       lines.join("\n")
