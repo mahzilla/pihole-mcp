@@ -95,7 +95,7 @@ You should see `Authenticated to ...` and `Server ready (21 tools)`. Press Ctrl+
 
 ### HTTPS with Pi-hole's own certificate
 
-The certificate Pi-hole generates is signed by its own certificate authority, which your computer doesn't trust yet. Instead of turning verification off, copy `/etc/pihole/tls_ca.crt` from your Pi-hole and point `SSL_CERT_FILE` at it, in `.env` or your MCP client's config:
+The certificate Pi-hole generates is signed by its own certificate authority, which your computer doesn't trust yet. Instead of turning verification off, copy `/etc/pihole/tls_ca.crt` from your Pi-hole and point `SSL_CERT_FILE` at it, in `.env` or your MCP client's config. Only the Pi-hole user can read that file, so you'll need `sudo` to copy it.
 
 ```bash
 SSL_CERT_FILE=/path/to/tls_ca.crt
