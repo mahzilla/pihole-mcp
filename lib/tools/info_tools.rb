@@ -93,7 +93,7 @@ end
 
 class GetSystemInfoTool < MCP::Tool
   tool_name 'get_system_info'
-  description 'Get system information about the Pi-hole host: CPU load, memory, disk usage, and uptime.'
+  description 'Get system information about the Pi-hole host: uptime, CPU load, and memory use.'
   annotations(title: 'Get System Info', read_only_hint: true, destructive_hint: false, idempotent_hint: true)
 
   def self.call
